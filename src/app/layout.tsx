@@ -53,7 +53,7 @@ export default function RootLayout({
                 <img
                   src="/simmer-icon.png"
                   alt="Simmer"
-                  className="w-11 h-11 object-contain"
+                  className="w-20 h-20 object-contain"
                 />
               </Link>
             </div>
