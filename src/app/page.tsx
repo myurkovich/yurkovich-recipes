@@ -92,7 +92,8 @@ export default function RecipesPage() {
       const inIng = (r.ingredients || []).some((i) =>
         i.name.toLowerCase().includes(q)
       );
-      return inTitle || inTags || inProtein || inIng;
+      const inAuthor = (r.created_by || "").toLowerCase().includes(q);
+      return inTitle || inTags || inProtein || inIng || inAuthor;
     });
   }, [recipes, search, activeFilter]);
 
@@ -286,6 +287,11 @@ export default function RecipesPage() {
                     <Flame className="w-3.5 h-3.5 text-terracotta-400" />
                     Made {cookCount}×
                   </span>
+                  {recipe.created_by && (
+                    <span className="ml-auto text-[11px] font-medium text-stone-400 truncate max-w-[120px]">
+                      By {recipe.created_by}
+                    </span>
+                  )}
                 </div>
               </Link>
             );

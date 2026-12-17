@@ -85,6 +85,7 @@ export interface Recipe {
   tags: string[];
   image_url?: string | null;
   source_url?: string | null;
+  created_by?: string | null;
   rating_partner_a: number | null;
   rating_partner_b: number | null;
   is_favorite: boolean;

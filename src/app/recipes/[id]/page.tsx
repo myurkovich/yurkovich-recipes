@@ -22,6 +22,7 @@ import {
   ShoppingCart,
   Sun,
   Trash2,
+  User,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -261,9 +262,17 @@ export default function RecipeDetailPage() {
             ))}
           </div>
 
-          <h1 className="text-2xl font-bold text-stone-900 leading-tight">
-            {recipe.title}
-          </h1>
+          <div>
+            <h1 className="text-2xl font-bold text-stone-900 leading-tight">
+              {recipe.title}
+            </h1>
+            {recipe.created_by && (
+              <p className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 mt-1">
+                <User className="w-3.5 h-3.5 text-terracotta-500" />
+                Created by <span className="text-stone-700 font-semibold">{recipe.created_by}</span>
+              </p>
+            )}
+          </div>
 
           {recipe.description && (
             <p className="text-sm text-stone-600">{recipe.description}</p>

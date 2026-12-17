@@ -19,6 +19,7 @@ create table if not exists public.recipes (
   tags text[] not null default '{}',
   image_url text,
   source_url text,
+  created_by text,
   rating_partner_a integer check (rating_partner_a is null or (rating_partner_a between 1 and 5)),
   rating_partner_b integer check (rating_partner_b is null or (rating_partner_b between 1 and 5)),
   is_favorite boolean not null default false,

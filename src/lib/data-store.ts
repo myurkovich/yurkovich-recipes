@@ -45,6 +45,7 @@ export interface RecipeUpsertInput {
   tags: string[];
   image_url?: string | null;
   source_url?: string | null;
+  created_by?: string | null;
   rating_partner_a?: number | null;
   rating_partner_b?: number | null;
   is_favorite?: boolean;
@@ -159,6 +160,7 @@ export async function createRecipe(input: RecipeUpsertInput): Promise<Recipe> {
       tags: input.tags,
       image_url: input.image_url || null,
       source_url: input.source_url || null,
+      created_by: input.created_by || null,
       rating_partner_a: input.rating_partner_a ?? null,
       rating_partner_b: input.rating_partner_b ?? null,
       is_favorite: Boolean(input.is_favorite),
@@ -194,6 +196,7 @@ export async function createRecipe(input: RecipeUpsertInput): Promise<Recipe> {
       tags: input.tags,
       image_url: input.image_url || null,
       source_url: input.source_url || null,
+      created_by: input.created_by || null,
       rating_partner_a: input.rating_partner_a ?? null,
       rating_partner_b: input.rating_partner_b ?? null,
       is_favorite: Boolean(input.is_favorite),
@@ -241,6 +244,7 @@ export async function updateRecipe(id: string, input: RecipeUpsertInput): Promis
         tags: input.tags,
         image_url: input.image_url || null,
         source_url: input.source_url || null,
+        created_by: input.created_by || null,
         rating_partner_a: input.rating_partner_a ?? r.rating_partner_a,
         rating_partner_b: input.rating_partner_b ?? r.rating_partner_b,
         is_favorite: input.is_favorite ?? r.is_favorite,
@@ -277,6 +281,7 @@ export async function updateRecipe(id: string, input: RecipeUpsertInput): Promis
       tags: input.tags,
       image_url: input.image_url || null,
       source_url: input.source_url || null,
+      created_by: input.created_by || null,
     })
     .eq("id", id);
 

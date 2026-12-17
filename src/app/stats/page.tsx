@@ -10,6 +10,7 @@ import {
   Star,
   Trash2,
   Trophy,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -62,6 +63,17 @@ export default function StatsPage() {
       })
       .slice(0, 4);
 
+    const contributorMap = new Map<string, number>();
+    for (const r of recipes) {
+      const author = (r.created_by || "").trim();
+      if (author) {
+        contributorMap.set(author, (contributorMap.get(author) || 0) + 1);
+      }
+    }
+    const contributors = Array.from(contributorMap.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
     return {
       totalRecipes: recipes.length,
       totalMealsCooked: allLogs.length,
@@ -71,6 +83,7 @@ export default function StatsPage() {
       mostCooked,
       maxCooks,
       neglectedFavorites,
+      contributors,
       recentLogs: allLogs.slice(0, 10),
     };
   }, [recipes]);
@@ -231,6 +244,31 @@ export default function StatsPage() {
               </Link>
             ))}
           </div>
+        </section>
+      )}
+
+      {/* Family Contributors */}
+      {stats.contributors.length > 0 && (
+        <section className="bg-white rounded-3xl border border-stone-200/80 p-4 shadow-sm space-y-3">
+          <div className="flex items-center gap-2">
+            <Users className="w-4 h-4 text-terracotta-500" />
+            <h2 className="text-sm font-bold text-stone-900">
+              Family Contributors
+            </h2>
+          </div>
+          <ul className="divide-y divide-stone-100">
+            {stats.contributors.map((c) => (
+              <li
+                key={c.name}
+                className="py-2 flex items-center justify-between text-sm"
+              >
+                <span className="font-semibold text-stone-800">{c.name}</span>
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-terracotta-50 text-terracotta-700">
+                  {c.count} {c.count === 1 ? "recipe" : "recipes"}
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

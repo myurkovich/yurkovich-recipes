@@ -15,7 +15,9 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+const LAST_AUTHOR_KEY = "hr_last_author_v1";
 
 interface IngredientDraft {
   name: string;
@@ -48,6 +50,17 @@ export function RecipeForm({
   const [tagsText, setTagsText] = useState((initial?.tags || []).join(", "));
   const [imageUrl, setImageUrl] = useState(initial?.image_url || "");
   const [sourceUrl, setSourceUrl] = useState(initial?.source_url || "");
+  const [createdBy, setCreatedBy] = useState(initial?.created_by || "");
+
+  useEffect(() => {
+    if (initial?.created_by) return;
+    try {
+      const saved = window.localStorage.getItem(LAST_AUTHOR_KEY);
+      if (saved) setCreatedBy(saved);
+    } catch {
+      // ignore
+    }
+  }, [initial?.created_by]);
 
   const [ingredients, setIngredients] = useState<IngredientDraft[]>(
     initial?.ingredients && initial.ingredients.length > 0
@@ -158,6 +171,13 @@ export function RecipeForm({
     setSaving(true);
     setError(null);
     try {
+      if (createdBy.trim()) {
+        try {
+          window.localStorage.setItem(LAST_AUTHOR_KEY, createdBy.trim());
+        } catch {
+          // ignore
+        }
+      }
       await onSubmit({
         title: title.trim(),
         description: description.trim() || null,
@@ -170,6 +190,7 @@ export function RecipeForm({
         tags: parsedTags,
         image_url: imageUrl.trim() || null,
         source_url: sourceUrl.trim() || null,
+        created_by: createdBy.trim() || null,
         ingredients: cleanedIngredients,
       });
     } catch (err) {
@@ -293,6 +314,22 @@ export function RecipeForm({
               className="w-full min-h-[44px] px-3 rounded-xl border border-stone-300 text-sm"
             />
           </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-stone-600 mb-1">
+            Created by (optional)
+          </label>
+          <input
+            type="text"
+            value={createdBy}
+            onChange={(e) => setCreatedBy(e.target.value)}
+            placeholder="e.g., Mom, Aunt Sarah, Matt"
+            className="w-full min-h-[44px] px-3.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500"
+          />
+          <p className="text-[11px] text-stone-400 mt-1">
+            Remembers your name on this device for future recipes.
+          </p>
         </div>
 
         <div>
