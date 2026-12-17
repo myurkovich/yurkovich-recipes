@@ -1,7 +1,7 @@
 "use client";
 
 import { deleteCookLog, fetchRecipes } from "@/lib/data-store";
-import { getAverageRating, KITCHEN_NAME, Recipe } from "@/lib/types";
+import { getAverageRating, Recipe } from "@/lib/types";
 import {
   Calendar,
   Flame,
@@ -100,10 +100,7 @@ export default function StatsPage() {
 
   return (
     <div className="space-y-5">
-      <header className="pt-1">
-        <p className="text-xs font-semibold uppercase tracking-wider text-terracotta-600">
-          {KITCHEN_NAME}
-        </p>
+      <header>
         <h1 className="text-2xl font-bold text-stone-900">Favorite Stats</h1>
       </header>
 

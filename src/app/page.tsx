@@ -4,7 +4,6 @@ import { addRecipeToGroceryList, fetchRecipes } from "@/lib/data-store";
 import {
   getAverageRating,
   getTotalMinutes,
-  KITCHEN_NAME,
   Recipe,
 } from "@/lib/types";
 import {
@@ -119,22 +118,8 @@ export default function RecipesPage() {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <header className="flex items-center justify-between pt-1">
-        <div className="flex items-center gap-2.5">
-          <img
-            src="/simmer-icon.png"
-            alt="Simmer"
-            className="w-10 h-10 object-contain shrink-0"
-          />
-          <div>
-            <h1 className="text-2xl font-bold text-[#0F2547] leading-none">
-              {KITCHEN_NAME}
-            </h1>
-            <p className="text-[11px] font-medium text-stone-400 mt-0.5">
-              by YurkWorks
-            </p>
-          </div>
-        </div>
+      <header className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-stone-900">Recipes</h1>
         <Link
           href="/recipes/new"
           className="inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-2xl bg-terracotta-500 hover:bg-terracotta-600 active:scale-95 text-white text-sm font-semibold shadow-sm transition"

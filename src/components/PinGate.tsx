@@ -1,6 +1,5 @@
 "use client";
 
-import { KITCHEN_NAME } from "@/lib/types";
 import { useEffect, useState } from "react";
 
 const REQUIRED_PIN = (process.env.NEXT_PUBLIC_HOUSEHOLD_PIN || "").trim();
@@ -52,14 +51,8 @@ export function PinGate({ children }: { children: React.ReactNode }) {
         <img
           src="/simmer-icon.png"
           alt="Simmer"
-          className="w-14 h-14 object-contain mx-auto mb-3"
+          className="w-16 h-16 object-contain mx-auto mb-4"
         />
-        <h1 className="text-xl font-bold text-[#0F2547] mb-0.5">
-          {KITCHEN_NAME}
-        </h1>
-        <p className="text-[11px] font-medium text-stone-400 mb-3">
-          by YurkWorks
-        </p>
         <p className="text-sm text-stone-500 mb-5">
           Enter your household PIN to unlock
         </p>

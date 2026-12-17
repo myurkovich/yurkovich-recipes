@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { BottomNav } from "@/components/BottomNav";
+import Link from "next/link";
 import { PinGate } from "@/components/PinGate";
 import { KITCHEN_NAME } from "@/lib/types";
 import { isSupabaseConfigured } from "@/lib/supabase";
@@ -46,7 +47,16 @@ export default function RootLayout({
               Vercel to sync across iPhones.
             </div>
           )}
-          <main className="max-w-lg mx-auto px-4 pt-4 pb-28 min-h-screen flex flex-col">
+          <main className="max-w-lg mx-auto px-4 pt-3 pb-28 min-h-screen flex flex-col">
+            <div className="flex justify-center pb-3">
+              <Link href="/" aria-label="Simmer Home" className="inline-block active:scale-95 transition">
+                <img
+                  src="/simmer-icon.png"
+                  alt="Simmer"
+                  className="w-11 h-11 object-contain"
+                />
+              </Link>
+            </div>
             <div className="flex-1">{children}</div>
             <footer className="mt-10 pt-4 border-t border-stone-200/70 flex items-center justify-center gap-1.5 text-[11px] text-stone-400">
               <span>Built by</span>
