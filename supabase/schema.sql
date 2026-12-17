@@ -81,6 +81,13 @@ insert into public.household_settings (id, household_name, partner_a_name, partn
 values (1, 'Our Kitchen', 'Husband', 'Wife')
 on conflict (id) do nothing;
 
+-- 6. Shared learned grocery aisle mappings (remembers custom items for all users)
+create table if not exists public.item_aisles (
+  normalized_name text primary key,
+  aisle text not null,
+  updated_at timestamptz not null default now()
+);
+
 -- Updated_at trigger for recipes
 create or replace function public.set_updated_at()
 returns trigger as $$
@@ -102,6 +109,7 @@ alter table public.recipe_ingredients enable row level security;
 alter table public.cook_logs enable row level security;
 alter table public.grocery_items enable row level security;
 alter table public.household_settings enable row level security;
+alter table public.item_aisles enable row level security;
 
 drop policy if exists "Household full access recipes" on public.recipes;
 create policy "Household full access recipes" on public.recipes
@@ -122,6 +130,21 @@ create policy "Household full access grocery_items" on public.grocery_items
 drop policy if exists "Household full access household_settings" on public.household_settings;
 create policy "Household full access household_settings" on public.household_settings
   for all using (true) with check (true);
+
+drop policy if exists "Household full access item_aisles" on public.item_aisles;
+create policy "Household full access item_aisles" on public.item_aisles
+  for all using (true) with check (true);
+
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table
+  public.recipes,
+  public.recipe_ingredients,
+  public.cook_logs,
+  public.grocery_items,
+  public.household_settings,
+  public.item_aisles
+to anon, authenticated;
+grant usage, select on all sequences in schema public to anon, authenticated;
 
 -- ============================================================
 -- Optional Starter Seed (only inserts if recipes table is empty)

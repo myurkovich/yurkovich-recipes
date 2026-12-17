@@ -12,6 +12,7 @@ import {
 const LS_RECIPES = "hr_demo_recipes_v1";
 const LS_GROCERY = "hr_demo_grocery_v1";
 const LS_SETTINGS = "hr_demo_settings_v1";
+const LS_AISLES = "hr_demo_aisles_v1";
 
 function readLS<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
@@ -645,6 +646,63 @@ export async function updateHouseholdSettings(
     .single();
   if (error) throw new Error(error.message);
   return data as HouseholdSettings;
+}
+
+// ============================================================
+// SHARED LEARNED ITEM -> AISLE MEMORY
+// ============================================================
+
+export async function fetchLearnedAisles(): Promise<Record<string, string>> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return readLS<Record<string, string>>(LS_AISLES, {});
+  }
+  const { data, error } = await supabase
+    .from("item_aisles")
+    .select("normalized_name, aisle");
+  if (error || !data) {
+    // Gracefully fall back if user hasn't run the migration SQL yet
+    return {};
+  }
+  const map: Record<string, string> = {};
+  for (const row of data) {
+    if (row.normalized_name && row.aisle) {
+      map[row.normalized_name] = row.aisle;
+    }
+  }
+  return map;
+}
+
+export async function rememberItemAisles(
+  entries: Array<{ name: string; aisle: string }>
+): Promise<void> {
+  const deduped = new Map<string, string>();
+  for (const e of entries) {
+    const norm = normalizeName(e.name);
+    if (norm && e.aisle) {
+      deduped.set(norm, e.aisle);
+    }
+  }
+  if (deduped.size === 0) return;
+
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    const current = readLS<Record<string, string>>(LS_AISLES, {});
+    for (const [k, v] of deduped.entries()) current[k] = v;
+    writeLS(LS_AISLES, current);
+    return;
+  }
+
+  const rows = Array.from(deduped.entries()).map(([normalized_name, aisle]) => ({
+    normalized_name,
+    aisle,
+    updated_at: new Date().toISOString(),
+  }));
+
+  // Best-effort upsert so missing table never blocks saving a recipe/grocery item
+  await supabase
+    .from("item_aisles")
+    .upsert(rows, { onConflict: "normalized_name" });
 }
 
 export { isSupabaseConfigured };

@@ -1,5 +1,6 @@
 "use client";
 
+import { guessAisle } from "@/lib/aisle-classifier";
 import {
   addOrMergeGroceryItems,
   addRecipeToGroceryList,
@@ -7,9 +8,12 @@ import {
   clearCheckedGroceryItems,
   deleteGroceryItem,
   fetchGroceryItems,
+  fetchLearnedAisles,
   fetchRecipes,
+  rememberItemAisles,
   toggleGroceryItem,
 } from "@/lib/data-store";
+import { normalizeName } from "@/lib/grocery-utils";
 import { formatAmount, sortAisleOrder } from "@/lib/grocery-utils";
 import { AISLES, COMMON_UNITS, GroceryItem, Recipe } from "@/lib/types";
 import {
@@ -32,7 +36,9 @@ export default function GroceryPage() {
   const [newName, setNewName] = useState("");
   const [newQty, setNewQty] = useState("");
   const [newUnit, setNewUnit] = useState("");
-  const [newAisle, setNewAisle] = useState<string>("Produce");
+  const [newAisle, setNewAisle] = useState<string>("Pantry");
+  const [aisleManuallySet, setAisleManuallySet] = useState(false);
+  const [learnedAisles, setLearnedAisles] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState(false);
 
   // Multi-recipe picker modal
@@ -44,11 +50,12 @@ export default function GroceryPage() {
 
   useEffect(() => {
     let mounted = true;
-    Promise.all([fetchGroceryItems(), fetchRecipes()])
-      .then(([g, r]) => {
+    Promise.all([fetchGroceryItems(), fetchRecipes(), fetchLearnedAisles()])
+      .then(([g, r, aisles]) => {
         if (mounted) {
           setItems(g);
           setRecipes(r);
+          setLearnedAisles(aisles);
         }
       })
       .finally(() => {
@@ -89,18 +96,31 @@ export default function GroceryPage() {
     setAdding(true);
     try {
       const parsedQty = newQty.trim() ? Number(newQty) : null;
+      const resolvedAisle = aisleManuallySet
+        ? newAisle
+        : guessAisle(newName, learnedAisles);
       const updated = await addOrMergeGroceryItems([
         {
           name: newName.trim(),
           quantity: parsedQty !== null && !Number.isNaN(parsedQty) ? parsedQty : null,
           unit: newUnit,
-          aisle: newAisle,
+          aisle: resolvedAisle,
         },
       ]);
+      // Remember this item -> aisle for all users
+      rememberItemAisles([{ name: newName.trim(), aisle: resolvedAisle }]).catch(
+        () => {}
+      );
+      setLearnedAisles((prev) => ({
+        ...prev,
+        [normalizeName(newName)]: resolvedAisle,
+      }));
       setItems(updated);
       setNewName("");
       setNewQty("");
       setNewUnit("");
+      setNewAisle("Pantry");
+      setAisleManuallySet(false);
     } finally {
       setAdding(false);
     }
@@ -235,8 +255,17 @@ export default function GroceryPage() {
           <input
             type="text"
             value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Add staple (e.g., Paper towels, Eggs)..."
+            onChange={(e) => {
+              const val = e.target.value;
+              setNewName(val);
+              if (!val.trim()) {
+                setAisleManuallySet(false);
+                setNewAisle("Pantry");
+              } else if (!aisleManuallySet) {
+                setNewAisle(guessAisle(val, learnedAisles));
+              }
+            }}
+            placeholder="Add item (auto-categorizes aisle)..."
             className="flex-1 min-h-[42px] px-3.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500"
           />
           <button
@@ -271,7 +300,10 @@ export default function GroceryPage() {
           </select>
           <select
             value={newAisle}
-            onChange={(e) => setNewAisle(e.target.value)}
+            onChange={(e) => {
+              setNewAisle(e.target.value);
+              setAisleManuallySet(true);
+            }}
             className="min-h-[38px] px-2 rounded-xl border border-stone-200 bg-white text-xs"
           >
             {AISLES.map((a) => (

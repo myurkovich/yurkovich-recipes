@@ -7,7 +7,8 @@ import {
   PROTEINS,
   Recipe,
 } from "@/lib/types";
-import { RecipeUpsertInput } from "@/lib/data-store";
+import { guessAisle } from "@/lib/aisle-classifier";
+import { fetchLearnedAisles, RecipeUpsertInput, rememberItemAisles } from "@/lib/data-store";
 import {
   ArrowDown,
   ArrowUp,
@@ -25,6 +26,7 @@ interface IngredientDraft {
   unit: string;
   aisle: string;
   notes: string;
+  aisleTouched?: boolean;
 }
 
 interface RecipeFormProps {
@@ -62,6 +64,7 @@ export function RecipeForm({
     }
   }, [initial?.created_by]);
 
+  const [learnedAisles, setLearnedAisles] = useState<Record<string, string>>({});
   const [ingredients, setIngredients] = useState<IngredientDraft[]>(
     initial?.ingredients && initial.ingredients.length > 0
       ? initial.ingredients.map((i) => ({
@@ -70,9 +73,14 @@ export function RecipeForm({
           unit: i.unit || "",
           aisle: i.aisle || "Pantry",
           notes: i.notes || "",
+          aisleTouched: true,
         }))
-      : [{ name: "", quantity: "", unit: "cup", aisle: "Produce", notes: "" }]
+      : [{ name: "", quantity: "", unit: "cup", aisle: "Pantry", notes: "", aisleTouched: false }]
   );
+
+  useEffect(() => {
+    fetchLearnedAisles().then(setLearnedAisles).catch(() => {});
+  }, []);
 
   const [instructions, setInstructions] = useState<string[]>(
     initial?.instructions && initial.instructions.length > 0
@@ -88,7 +96,7 @@ export function RecipeForm({
   function addIngredientRow() {
     setIngredients((prev) => [
       ...prev,
-      { name: "", quantity: "", unit: "", aisle: "Pantry", notes: "" },
+      { name: "", quantity: "", unit: "", aisle: "Pantry", notes: "", aisleTouched: false },
     ]);
   }
 
@@ -178,6 +186,9 @@ export function RecipeForm({
           // ignore
         }
       }
+      rememberItemAisles(
+        cleanedIngredients.map((i) => ({ name: i.name, aisle: i.aisle }))
+      ).catch(() => {});
       await onSubmit({
         title: title.trim(),
         description: description.trim() || null,
@@ -392,7 +403,15 @@ export function RecipeForm({
                 <input
                   type="text"
                   value={ing.name}
-                  onChange={(e) => updateIngredient(idx, { name: e.target.value })}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    updateIngredient(
+                      idx,
+                      ing.aisleTouched
+                        ? { name: val }
+                        : { name: val, aisle: guessAisle(val, learnedAisles) }
+                    );
+                  }}
                   placeholder="Ingredient (e.g., Chicken breast)"
                   className="flex-1 min-h-[42px] px-3 rounded-xl border border-stone-300 bg-white text-sm"
                 />
@@ -430,7 +449,9 @@ export function RecipeForm({
                 </select>
                 <select
                   value={ing.aisle}
-                  onChange={(e) => updateIngredient(idx, { aisle: e.target.value })}
+                  onChange={(e) =>
+                    updateIngredient(idx, { aisle: e.target.value, aisleTouched: true })
+                  }
                   className="min-h-[40px] px-2 rounded-xl border border-stone-300 bg-white text-sm"
                 >
                   {AISLES.map((a) => (
