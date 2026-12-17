@@ -1,6 +1,5 @@
 "use client";
 
-import { StarRating } from "@/components/StarRating";
 import {
   addRecipeToGroceryList,
   deleteRecipe,
@@ -9,7 +8,7 @@ import {
   updateRecipeRatings,
 } from "@/lib/data-store";
 import { formatAmount } from "@/lib/grocery-utils";
-import { getAverageRating, getTotalMinutes, Recipe } from "@/lib/types";
+import { getTotalMinutes, Recipe } from "@/lib/types";
 import {
   Check,
   ChefHat,
@@ -112,16 +111,6 @@ export default function RecipeDetailPage() {
     await updateRecipeRatings(recipe.id, { is_favorite: next });
   }
 
-  async function handleRate(value: number) {
-    if (!recipe) return;
-    setRecipe({ ...recipe, rating_partner_a: value, rating_partner_b: null });
-    await updateRecipeRatings(recipe.id, {
-      rating_partner_a: value,
-      rating_partner_b: null,
-    });
-    showToast("Rating saved");
-  }
-
   async function handleAddToGrocery() {
     if (!recipe) return;
     await addRecipeToGroceryList(recipe, multiplier);
@@ -180,7 +169,6 @@ export default function RecipeDetailPage() {
     );
   }
 
-  const sharedRating = getAverageRating(recipe);
   const totalMin = getTotalMinutes(recipe);
   const cookCount = recipe.cook_logs?.length || 0;
 
@@ -364,22 +352,6 @@ export default function RecipeDetailPage() {
           </div>
         </div>
       )}
-
-      {/* Single Shared Rating */}
-      <section className="bg-white rounded-3xl border border-stone-200/80 p-4 shadow-sm flex items-center justify-between">
-        <div>
-          <h2 className="text-sm font-semibold text-stone-800">Rating</h2>
-          <p className="text-xs text-stone-400">
-            {sharedRating !== null
-              ? `${sharedRating.toFixed(1)} out of 5`
-              : "Tap a star to rate"}
-          </p>
-        </div>
-        <StarRating
-          value={sharedRating !== null ? Math.round(sharedRating) : null}
-          onChange={handleRate}
-        />
-      </section>
 
       {/* Ingredients */}
       <section className="bg-white rounded-3xl border border-stone-200/80 p-5 shadow-sm space-y-3">

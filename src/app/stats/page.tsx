@@ -1,15 +1,13 @@
 "use client";
 
 import { deleteCookLog, fetchRecipes } from "@/lib/data-store";
-import { getAverageRating, Recipe } from "@/lib/types";
+import { Recipe } from "@/lib/types";
 import {
   Calendar,
   Flame,
   Heart,
   Sparkles,
-  Star,
   Trash2,
-  Trophy,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -37,15 +35,9 @@ export default function StatsPage() {
         new Date(b.cooked_at).getTime() - new Date(a.cooked_at).getTime()
     );
 
-    const rated = recipes
-      .map((r) => ({ recipe: r, avg: getAverageRating(r) }))
-      .filter((x): x is { recipe: Recipe; avg: number } => x.avg !== null)
-      .sort((a, b) => b.avg - a.avg);
-
-    const overallAvg =
-      rated.length > 0
-        ? rated.reduce((s, x) => s + x.avg, 0) / rated.length
-        : null;
+    const favorites = recipes
+      .filter((r) => r.is_favorite)
+      .sort((a, b) => (b.cook_logs?.length || 0) - (a.cook_logs?.length || 0));
 
     const mostCooked = [...recipes]
       .filter((r) => (r.cook_logs?.length || 0) > 0)
@@ -55,9 +47,8 @@ export default function StatsPage() {
     const maxCooks = mostCooked[0]?.cook_logs?.length || 1;
 
     const cutoff21Days = Date.now() - 21 * 86400000;
-    const neglectedFavorites = rated
-      .filter(({ recipe, avg }) => {
-        if (avg < 4) return false;
+    const neglectedFavorites = favorites
+      .filter((recipe) => {
         const last = recipe.cook_logs?.[0]?.cooked_at;
         return !last || new Date(last).getTime() < cutoff21Days;
       })
@@ -77,9 +68,8 @@ export default function StatsPage() {
     return {
       totalRecipes: recipes.length,
       totalMealsCooked: allLogs.length,
-      favoritesCount: recipes.filter((r) => r.is_favorite).length,
-      overallAvg,
-      topRated: rated.slice(0, 5),
+      favoritesCount: favorites.length,
+      favorites,
       mostCooked,
       maxCooks,
       neglectedFavorites,
@@ -123,36 +113,29 @@ export default function StatsPage() {
           </p>
         </div>
         <div className="bg-white rounded-3xl border border-stone-200/80 p-3.5 text-center shadow-sm">
-          <p className="text-2xl font-bold text-amber-500">
-            {loading
-              ? "–"
-              : stats.overallAvg !== null
-              ? stats.overallAvg.toFixed(1)
-              : "–"}
+          <p className="text-2xl font-bold text-[#0F2547]">
+            {loading ? "–" : stats.favoritesCount}
           </p>
           <p className="text-[11px] font-medium text-stone-500 mt-0.5">
-            Avg Rating
+            Favorites
           </p>
         </div>
       </div>
 
-      {/* Top Rated */}
+      {/* Saved Favorites */}
       <section className="bg-white rounded-3xl border border-stone-200/80 p-4 shadow-sm space-y-3">
         <div className="flex items-center gap-2">
-          <Trophy className="w-4 h-4 text-amber-500" />
-          <h2 className="text-sm font-bold text-stone-900">Top Rated</h2>
+          <Heart className="w-4 h-4 fill-terracotta-500 text-terracotta-500" />
+          <h2 className="text-sm font-bold text-stone-900">Favorites</h2>
         </div>
-        {stats.topRated.length === 0 ? (
+        {stats.favorites.length === 0 ? (
           <p className="text-xs text-stone-400">
-            Rate recipes to see your leaderboard.
+            Tap the heart on any recipe to mark it as a favorite.
           </p>
         ) : (
           <ul className="divide-y divide-stone-100">
-            {stats.topRated.map(({ recipe, avg }, idx) => (
-              <li key={recipe.id} className="py-2.5 flex items-center gap-3">
-                <span className="w-6 text-xs font-bold text-stone-400">
-                  #{idx + 1}
-                </span>
+            {stats.favorites.slice(0, 6).map((recipe) => (
+              <li key={recipe.id} className="py-2.5 flex items-center justify-between gap-3">
                 <Link
                   href={`/recipes/${recipe.id}`}
                   className="flex-1 min-w-0"
@@ -161,13 +144,11 @@ export default function StatsPage() {
                     {recipe.title}
                   </p>
                   <p className="text-[11px] text-stone-500">
-                    {recipe.meal_type} · {recipe.protein} · Made{" "}
-                    {recipe.cook_logs?.length || 0}×
+                    {recipe.meal_type} · {recipe.protein}
                   </p>
                 </Link>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-bold shrink-0">
-                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                  {avg.toFixed(1)}
+                <span className="text-xs font-semibold text-terracotta-600 shrink-0">
+                  Made {recipe.cook_logs?.length || 0}×
                 </span>
               </li>
             ))}
@@ -227,10 +208,10 @@ export default function StatsPage() {
             </h2>
           </div>
           <p className="text-xs text-stone-600">
-            4+ star favorites you haven&apos;t made in 3+ weeks:
+            Favorites you haven&apos;t made in 3+ weeks:
           </p>
           <div className="flex flex-wrap gap-2">
-            {stats.neglectedFavorites.map(({ recipe }) => (
+            {stats.neglectedFavorites.map((recipe) => (
               <Link
                 key={recipe.id}
                 href={`/recipes/${recipe.id}`}

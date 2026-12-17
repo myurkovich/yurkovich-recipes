@@ -2,7 +2,6 @@
 
 import { addRecipeToGroceryList, fetchRecipes } from "@/lib/data-store";
 import {
-  getAverageRating,
   getTotalMinutes,
   MEAL_TYPES,
   PROTEINS,
@@ -14,8 +13,8 @@ import {
   ExternalLink,
   RotateCcw,
   ShoppingCart,
+  Heart,
   Sparkles,
-  Star,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -27,7 +26,7 @@ export default function RandomizerPage() {
   const [mealType, setMealType] = useState<string>("All");
   const [protein, setProtein] = useState<string>("All");
   const [maxMinutes, setMaxMinutes] = useState<number>(0); // 0 = any
-  const [minRating, setMinRating] = useState<number>(0);
+  const [favoritesOnly, setFavoritesOnly] = useState<boolean>(false);
   const [notRecentOnly, setNotRecentOnly] = useState<boolean>(false);
 
   const [spinning, setSpinning] = useState(false);
@@ -47,17 +46,14 @@ export default function RandomizerPage() {
       if (mealType !== "All" && r.meal_type !== mealType) return false;
       if (protein !== "All" && r.protein !== protein) return false;
       if (maxMinutes > 0 && getTotalMinutes(r) > maxMinutes) return false;
-      if (minRating > 0) {
-        const avg = getAverageRating(r);
-        if (avg === null || avg < minRating) return false;
-      }
+      if (favoritesOnly && !r.is_favorite) return false;
       if (notRecentOnly) {
         const lastCook = r.cook_logs?.[0]?.cooked_at;
         if (lastCook && new Date(lastCook).getTime() > cutoff) return false;
       }
       return true;
     });
-  }, [recipes, mealType, protein, maxMinutes, minRating, notRecentOnly]);
+  }, [recipes, mealType, protein, maxMinutes, favoritesOnly, notRecentOnly]);
 
   function spin(excludeCurrent = false) {
     const nextSkipped =
@@ -187,19 +183,18 @@ export default function RandomizerPage() {
           </div>
           <div>
             <label className="block text-xs font-medium text-stone-500 mb-1">
-              Minimum Rating
+              Collection
             </label>
             <select
-              value={minRating}
+              value={favoritesOnly ? "favorites" : "all"}
               onChange={(e) => {
-                setMinRating(Number(e.target.value));
+                setFavoritesOnly(e.target.value === "favorites");
                 setSkippedIds([]);
               }}
               className="w-full min-h-[42px] px-3 rounded-xl border border-stone-300 bg-white text-sm"
             >
-              <option value={0}>Any Rating</option>
-              <option value={4}>4+ Stars</option>
-              <option value={4.5}>4.5+ Stars</option>
+              <option value="all">All Recipes</option>
+              <option value="favorites">Favorites Only</option>
             </select>
           </div>
         </div>
@@ -275,10 +270,10 @@ export default function RandomizerPage() {
             <span className="px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 font-medium">
               {winner.protein}
             </span>
-            {getAverageRating(winner) !== null && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-semibold">
-                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                {getAverageRating(winner)?.toFixed(1)}
+            {winner.is_favorite && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-terracotta-50 text-terracotta-700 font-semibold">
+                <Heart className="w-3.5 h-3.5 fill-terracotta-500 text-terracotta-500" />
+                Favorite
               </span>
             )}
           </div>

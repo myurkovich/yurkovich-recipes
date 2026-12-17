@@ -1,11 +1,7 @@
 "use client";
 
 import { addRecipeToGroceryList, fetchRecipes } from "@/lib/data-store";
-import {
-  getAverageRating,
-  getTotalMinutes,
-  Recipe,
-} from "@/lib/types";
+import { getTotalMinutes, Recipe } from "@/lib/types";
 import {
   AlertCircle,
   Check,
@@ -15,7 +11,6 @@ import {
   Plus,
   Search,
   ShoppingCart,
-  Star,
   UtensilsCrossed,
 } from "lucide-react";
 import Link from "next/link";
@@ -214,7 +209,6 @@ export default function RecipesPage() {
       ) : (
         <div className="space-y-3">
           {filtered.map((recipe) => {
-            const avg = getAverageRating(recipe);
             const totalMin = getTotalMinutes(recipe);
             const cookCount = recipe.cook_logs?.length || 0;
             const justAdded = addedIds[recipe.id];
@@ -271,12 +265,6 @@ export default function RecipesPage() {
                     <Clock className="w-3.5 h-3.5 text-stone-400" />
                     {totalMin}m
                   </span>
-                  {avg !== null && (
-                    <span className="inline-flex items-center gap-1 font-medium text-stone-700">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                      {avg.toFixed(1)}
-                    </span>
-                  )}
                   <span className="inline-flex items-center gap-1">
                     <Flame className="w-3.5 h-3.5 text-terracotta-400" />
                     Made {cookCount}×
