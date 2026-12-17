@@ -324,7 +324,7 @@ export function RecipeForm({
             type="text"
             value={createdBy}
             onChange={(e) => setCreatedBy(e.target.value)}
-            placeholder="e.g., Mom, Aunt Sarah, Matt"
+            placeholder="e.g., Abby, Matthew Y."
             className="w-full min-h-[44px] px-3.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500"
           />
           <p className="text-[11px] text-stone-400 mt-1">
