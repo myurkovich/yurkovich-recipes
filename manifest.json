@@ -1,0 +1,23 @@
+{
+  "name": "Our Kitchen — Household Recipes",
+  "short_name": "Recipes",
+  "description": "Shared household recipe book, smart grocery list, favorite stats, and dinner randomizer.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF8F5",
+  "theme_color": "#D95D39",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
