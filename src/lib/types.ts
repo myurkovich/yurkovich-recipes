@@ -1,4 +1,4 @@
-export const KITCHEN_NAME = "Yurkmann Kitchen";
+export const KITCHEN_NAME = "Simmer";
 
 export const MEAL_TYPES = [
   "Dinner",

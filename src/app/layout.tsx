@@ -6,9 +6,9 @@ import { KITCHEN_NAME } from "@/lib/types";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
 export const metadata: Metadata = {
-  title: `${KITCHEN_NAME} — Recipes`,
+  title: `${KITCHEN_NAME} — by YurkWorks`,
   description:
-    "Shared household recipe book, smart grocery list, favorite stats, and dinner randomizer.",
+    "Shared household recipe book, smart grocery list, favorite stats, and meal picker by YurkWorks.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -16,6 +16,7 @@ export const metadata: Metadata = {
     title: KITCHEN_NAME,
   },
   icons: {
+    icon: "/simmer-icon.png",
     apple: "/apple-touch-icon.png",
   },
 };
@@ -25,7 +26,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
-  themeColor: "#D95D39",
+  themeColor: "#FAF8F5",
 };
 
 export default function RootLayout({
@@ -45,8 +46,17 @@ export default function RootLayout({
               Vercel to sync across iPhones.
             </div>
           )}
-          <main className="max-w-lg mx-auto px-4 pt-4 pb-24 min-h-screen">
-            {children}
+          <main className="max-w-lg mx-auto px-4 pt-4 pb-28 min-h-screen flex flex-col">
+            <div className="flex-1">{children}</div>
+            <footer className="mt-10 pt-4 border-t border-stone-200/70 flex items-center justify-center gap-1.5 text-[11px] text-stone-400">
+              <span>Built by</span>
+              <img
+                src="/yurkworks-icon.png"
+                alt="YurkWorks"
+                className="w-3.5 h-3.5 object-contain"
+              />
+              <span className="font-semibold text-[#0F2547]">YurkWorks</span>
+            </footer>
           </main>
           <BottomNav />
         </PinGate>

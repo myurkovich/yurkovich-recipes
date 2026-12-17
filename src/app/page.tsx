@@ -120,11 +120,20 @@ export default function RecipesPage() {
     <div className="space-y-4">
       {/* Header */}
       <header className="flex items-center justify-between pt-1">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-terracotta-600">
-            {KITCHEN_NAME}
-          </p>
-          <h1 className="text-2xl font-bold text-stone-900">Recipes</h1>
+        <div className="flex items-center gap-2.5">
+          <img
+            src="/simmer-icon.png"
+            alt="Simmer"
+            className="w-10 h-10 object-contain shrink-0"
+          />
+          <div>
+            <h1 className="text-2xl font-bold text-[#0F2547] leading-none">
+              {KITCHEN_NAME}
+            </h1>
+            <p className="text-[11px] font-medium text-stone-400 mt-0.5">
+              by YurkWorks
+            </p>
+          </div>
         </div>
         <Link
           href="/recipes/new"

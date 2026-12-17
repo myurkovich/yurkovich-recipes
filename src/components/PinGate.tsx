@@ -1,7 +1,6 @@
 "use client";
 
 import { KITCHEN_NAME } from "@/lib/types";
-import { Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 
 const REQUIRED_PIN = (process.env.NEXT_PUBLIC_HOUSEHOLD_PIN || "").trim();
@@ -50,12 +49,17 @@ export function PinGate({ children }: { children: React.ReactNode }) {
         onSubmit={handleSubmit}
         className="w-full max-w-xs bg-white rounded-3xl shadow-sm border border-stone-200 p-7 text-center"
       >
-        <div className="w-12 h-12 rounded-2xl bg-terracotta-50 text-terracotta-600 flex items-center justify-center mx-auto mb-4">
-          <Lock className="w-6 h-6" />
-        </div>
-        <h1 className="text-xl font-semibold text-stone-900 mb-1">
+        <img
+          src="/simmer-icon.png"
+          alt="Simmer"
+          className="w-14 h-14 object-contain mx-auto mb-3"
+        />
+        <h1 className="text-xl font-bold text-[#0F2547] mb-0.5">
           {KITCHEN_NAME}
         </h1>
+        <p className="text-[11px] font-medium text-stone-400 mb-3">
+          by YurkWorks
+        </p>
         <p className="text-sm text-stone-500 mb-5">
           Enter your household PIN to unlock
         </p>
