@@ -1,12 +1,14 @@
 "use client";
 
+import { addRecipeToGroceryList, fetchRecipes } from "@/lib/data-store";
 import {
-  addRecipeToGroceryList,
-  fetchHouseholdSettings,
-  fetchRecipes,
-} from "@/lib/data-store";
-import { getAverageRating, getTotalMinutes, Recipe } from "@/lib/types";
+  getAverageRating,
+  getTotalMinutes,
+  KITCHEN_NAME,
+  Recipe,
+} from "@/lib/types";
 import {
+  AlertCircle,
   Check,
   Clock,
   Flame,
@@ -33,8 +35,8 @@ type FilterTab = (typeof FILTERS)[number];
 
 export default function RecipesPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [householdName, setHouseholdName] = useState("Our Kitchen");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<FilterTab>("All");
   const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
@@ -44,16 +46,20 @@ export default function RecipesPage() {
     let mounted = true;
     async function load() {
       try {
-        const [rList, settings] = await Promise.all([
-          fetchRecipes(),
-          fetchHouseholdSettings(),
-        ]);
+        setLoadError(null);
+        const rList = await fetchRecipes();
         if (mounted) {
           setRecipes(rList);
-          setHouseholdName(settings.household_name || "Our Kitchen");
         }
       } catch (err) {
         console.error(err);
+        if (mounted) {
+          setLoadError(
+            err instanceof Error
+              ? err.message
+              : "Could not load recipes from Supabase."
+          );
+        }
       } finally {
         if (mounted) setLoading(false);
       }
@@ -115,7 +121,7 @@ export default function RecipesPage() {
       <header className="flex items-center justify-between pt-1">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-terracotta-600">
-            {householdName}
+            {KITCHEN_NAME}
           </p>
           <h1 className="text-2xl font-bold text-stone-900">Recipes</h1>
         </div>
@@ -168,6 +174,17 @@ export default function RecipesPage() {
         </div>
       )}
 
+      {/* Load Error Banner */}
+      {loadError && (
+        <div className="rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs px-4 py-3 flex items-start gap-2.5">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+          <div>
+            <p className="font-semibold">Could not load saved recipes</p>
+            <p className="mt-0.5 text-red-700">{loadError}</p>
+          </div>
+        </div>
+      )}
+
       {/* Recipe List */}
       {loading ? (
         <div className="space-y-3">
@@ -178,7 +195,7 @@ export default function RecipesPage() {
             />
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 && !loadError ? (
         <div className="bg-white rounded-3xl border border-stone-200/80 p-8 text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-terracotta-50 text-terracotta-600 flex items-center justify-center mx-auto">
             <UtensilsCrossed className="w-6 h-6" />

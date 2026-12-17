@@ -1,17 +1,11 @@
 "use client";
 
-import {
-  deleteCookLog,
-  fetchHouseholdSettings,
-  fetchRecipes,
-  updateHouseholdSettings,
-} from "@/lib/data-store";
-import { getAverageRating, HouseholdSettings, Recipe } from "@/lib/types";
+import { deleteCookLog, fetchRecipes } from "@/lib/data-store";
+import { getAverageRating, KITCHEN_NAME, Recipe } from "@/lib/types";
 import {
   Calendar,
   Flame,
   Heart,
-  Settings,
   Sparkles,
   Star,
   Trash2,
@@ -22,22 +16,11 @@ import { useEffect, useMemo, useState } from "react";
 
 export default function StatsPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [settings, setSettings] = useState<HouseholdSettings>({
-    id: 1,
-    household_name: "Our Kitchen",
-    partner_a_name: "Husband",
-    partner_b_name: "Wife",
-  });
   const [loading, setLoading] = useState(true);
-  const [savingSettings, setSavingSettings] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([fetchRecipes(), fetchHouseholdSettings()])
-      .then(([r, s]) => {
-        setRecipes(r);
-        setSettings(s);
-      })
+    fetchRecipes()
+      .then(setRecipes)
       .finally(() => setLoading(false));
   }, []);
 
@@ -92,23 +75,6 @@ export default function StatsPage() {
     };
   }, [recipes]);
 
-  async function handleSaveSettings(e: React.FormEvent) {
-    e.preventDefault();
-    setSavingSettings(true);
-    try {
-      const saved = await updateHouseholdSettings({
-        household_name: settings.household_name.trim() || "Our Kitchen",
-        partner_a_name: settings.partner_a_name.trim() || "Husband",
-        partner_b_name: settings.partner_b_name.trim() || "Wife",
-      });
-      setSettings(saved);
-      setToast("Household names saved");
-      setTimeout(() => setToast(null), 2200);
-    } finally {
-      setSavingSettings(false);
-    }
-  }
-
   async function handleRemoveLog(logId: string) {
     await deleteCookLog(logId);
     setRecipes((prev) =>
@@ -121,15 +87,9 @@ export default function StatsPage() {
 
   return (
     <div className="space-y-5">
-      {toast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-sm w-[92%] rounded-2xl bg-stone-900 text-white text-xs font-medium px-4 py-3 shadow-lg text-center">
-          {toast}
-        </div>
-      )}
-
       <header className="pt-1">
         <p className="text-xs font-semibold uppercase tracking-wider text-terracotta-600">
-          {settings.household_name}
+          {KITCHEN_NAME}
         </p>
         <h1 className="text-2xl font-bold text-stone-900">Favorite Stats</h1>
       </header>
@@ -174,7 +134,7 @@ export default function StatsPage() {
         </div>
         {stats.topRated.length === 0 ? (
           <p className="text-xs text-stone-400">
-            Rate recipes to see your household leaderboard.
+            Rate recipes to see your leaderboard.
           </p>
         ) : (
           <ul className="divide-y divide-stone-100">
@@ -191,8 +151,8 @@ export default function StatsPage() {
                     {recipe.title}
                   </p>
                   <p className="text-[11px] text-stone-500">
-                    {settings.partner_a_name}: {recipe.rating_partner_a ?? "–"}★ ·{" "}
-                    {settings.partner_b_name}: {recipe.rating_partner_b ?? "–"}★
+                    {recipe.meal_type} · {recipe.protein} · Made{" "}
+                    {recipe.cook_logs?.length || 0}×
                   </p>
                 </Link>
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-bold shrink-0">
@@ -318,67 +278,6 @@ export default function StatsPage() {
           </ul>
         )}
       </section>
-
-      {/* Household Settings */}
-      <form
-        onSubmit={handleSaveSettings}
-        className="bg-white rounded-3xl border border-stone-200/80 p-4 shadow-sm space-y-3"
-      >
-        <div className="flex items-center gap-2">
-          <Settings className="w-4 h-4 text-stone-500" />
-          <h2 className="text-sm font-bold text-stone-900">
-            Household Settings
-          </h2>
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-stone-500 mb-1">
-            Kitchen / App Title
-          </label>
-          <input
-            type="text"
-            value={settings.household_name}
-            onChange={(e) =>
-              setSettings((s) => ({ ...s, household_name: e.target.value }))
-            }
-            className="w-full min-h-[40px] px-3 rounded-xl border border-stone-300 text-sm"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-medium text-stone-500 mb-1">
-              Person 1 Name
-            </label>
-            <input
-              type="text"
-              value={settings.partner_a_name}
-              onChange={(e) =>
-                setSettings((s) => ({ ...s, partner_a_name: e.target.value }))
-              }
-              className="w-full min-h-[40px] px-3 rounded-xl border border-stone-300 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-stone-500 mb-1">
-              Person 2 Name
-            </label>
-            <input
-              type="text"
-              value={settings.partner_b_name}
-              onChange={(e) =>
-                setSettings((s) => ({ ...s, partner_b_name: e.target.value }))
-              }
-              className="w-full min-h-[40px] px-3 rounded-xl border border-stone-300 text-sm"
-            />
-          </div>
-        </div>
-        <button
-          type="submit"
-          disabled={savingSettings}
-          className="w-full min-h-[42px] rounded-2xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold transition"
-        >
-          {savingSettings ? "Saving..." : "Save Names"}
-        </button>
-      </form>
     </div>
   );
 }

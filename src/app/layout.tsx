@@ -2,17 +2,18 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { BottomNav } from "@/components/BottomNav";
 import { PinGate } from "@/components/PinGate";
+import { KITCHEN_NAME } from "@/lib/types";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
 export const metadata: Metadata = {
-  title: "Our Kitchen — Household Recipes",
+  title: `${KITCHEN_NAME} — Recipes`,
   description:
     "Shared household recipe book, smart grocery list, favorite stats, and dinner randomizer.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Recipes",
+    title: KITCHEN_NAME,
   },
   icons: {
     apple: "/apple-touch-icon.png",

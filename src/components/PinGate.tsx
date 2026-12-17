@@ -1,5 +1,6 @@
 "use client";
 
+import { KITCHEN_NAME } from "@/lib/types";
 import { Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -52,8 +53,12 @@ export function PinGate({ children }: { children: React.ReactNode }) {
         <div className="w-12 h-12 rounded-2xl bg-terracotta-50 text-terracotta-600 flex items-center justify-center mx-auto mb-4">
           <Lock className="w-6 h-6" />
         </div>
-        <h1 className="text-xl font-semibold text-stone-900 mb-1">Our Kitchen</h1>
-        <p className="text-sm text-stone-500 mb-5">Enter your household PIN to unlock</p>
+        <h1 className="text-xl font-semibold text-stone-900 mb-1">
+          {KITCHEN_NAME}
+        </h1>
+        <p className="text-sm text-stone-500 mb-5">
+          Enter your household PIN to unlock
+        </p>
         <input
           type="password"
           inputMode="numeric"

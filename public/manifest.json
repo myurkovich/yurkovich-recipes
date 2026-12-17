@@ -1,6 +1,6 @@
 {
-  "name": "Our Kitchen — Household Recipes",
-  "short_name": "Recipes",
+  "name": "Yurkmann Kitchen — Household Recipes",
+  "short_name": "Yurkmann Kitchen",
   "description": "Shared household recipe book, smart grocery list, favorite stats, and dinner randomizer.",
   "start_url": "/",
   "display": "standalone",

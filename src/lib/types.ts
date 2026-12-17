@@ -1,3 +1,5 @@
+export const KITCHEN_NAME = "Yurkmann Kitchen";
+
 export const MEAL_TYPES = [
   "Dinner",
   "Breakfast",
@@ -110,7 +112,13 @@ export interface HouseholdSettings {
   partner_b_name: string;
 }
 
-export function getAverageRating(recipe: Pick<Recipe, "rating_partner_a" | "rating_partner_b">): number | null {
+/**
+ * Returns the single shared household rating for a recipe.
+ * Uses the existing rating columns in Supabase for backwards compatibility.
+ */
+export function getAverageRating(
+  recipe: Pick<Recipe, "rating_partner_a" | "rating_partner_b">
+): number | null {
   const ratings = [recipe.rating_partner_a, recipe.rating_partner_b].filter(
     (r): r is number => typeof r === "number" && r >= 1 && r <= 5
   );
@@ -119,6 +127,8 @@ export function getAverageRating(recipe: Pick<Recipe, "rating_partner_a" | "rati
   return Math.round((sum / ratings.length) * 10) / 10;
 }
 
-export function getTotalMinutes(recipe: Pick<Recipe, "prep_minutes" | "cook_minutes">): number {
+export function getTotalMinutes(
+  recipe: Pick<Recipe, "prep_minutes" | "cook_minutes">
+): number {
   return (recipe.prep_minutes || 0) + (recipe.cook_minutes || 0);
 }

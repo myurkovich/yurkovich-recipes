@@ -4,18 +4,12 @@ import { StarRating } from "@/components/StarRating";
 import {
   addRecipeToGroceryList,
   deleteRecipe,
-  fetchHouseholdSettings,
   fetchRecipeById,
   logRecipeCooked,
   updateRecipeRatings,
 } from "@/lib/data-store";
 import { formatAmount } from "@/lib/grocery-utils";
-import {
-  getAverageRating,
-  getTotalMinutes,
-  HouseholdSettings,
-  Recipe,
-} from "@/lib/types";
+import { getAverageRating, getTotalMinutes, Recipe } from "@/lib/types";
 import {
   Check,
   ChefHat,
@@ -42,12 +36,6 @@ export default function RecipeDetailPage() {
   const id = String(params.id || "");
 
   const [recipe, setRecipe] = useState<Recipe | null>(null);
-  const [settings, setSettings] = useState<HouseholdSettings>({
-    id: 1,
-    household_name: "Our Kitchen",
-    partner_a_name: "Husband",
-    partner_b_name: "Wife",
-  });
   const [loading, setLoading] = useState(true);
   const [multiplier, setMultiplier] = useState(1);
   const [checkedIngs, setCheckedIngs] = useState<Record<string, boolean>>({});
@@ -64,13 +52,9 @@ export default function RecipeDetailPage() {
     let mounted = true;
     async function load() {
       try {
-        const [r, s] = await Promise.all([
-          fetchRecipeById(id),
-          fetchHouseholdSettings(),
-        ]);
+        const r = await fetchRecipeById(id);
         if (mounted) {
           setRecipe(r);
-          setSettings(s);
         }
       } catch (err) {
         console.error(err);
@@ -91,7 +75,9 @@ export default function RecipeDetailPage() {
       if (cookMode && typeof navigator !== "undefined" && "wakeLock" in navigator) {
         try {
           const nav = navigator as Navigator & {
-            wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> };
+            wakeLock?: {
+              request: (type: "screen") => Promise<{ release: () => Promise<void> }>;
+            };
           };
           const lock = await nav.wakeLock?.request("screen");
           if (active && lock) wakeLockRef.current = lock;
@@ -125,13 +111,13 @@ export default function RecipeDetailPage() {
     await updateRecipeRatings(recipe.id, { is_favorite: next });
   }
 
-  async function handleRate(
-    field: "rating_partner_a" | "rating_partner_b",
-    value: number
-  ) {
+  async function handleRate(value: number) {
     if (!recipe) return;
-    setRecipe({ ...recipe, [field]: value });
-    await updateRecipeRatings(recipe.id, { [field]: value });
+    setRecipe({ ...recipe, rating_partner_a: value, rating_partner_b: null });
+    await updateRecipeRatings(recipe.id, {
+      rating_partner_a: value,
+      rating_partner_b: null,
+    });
     showToast("Rating saved");
   }
 
@@ -193,7 +179,7 @@ export default function RecipeDetailPage() {
     );
   }
 
-  const avg = getAverageRating(recipe);
+  const sharedRating = getAverageRating(recipe);
   const totalMin = getTotalMinutes(recipe);
   const cookCount = recipe.cook_logs?.length || 0;
 
@@ -370,27 +356,19 @@ export default function RecipeDetailPage() {
         </div>
       )}
 
-      {/* His & Hers Ratings */}
-      <section className="bg-white rounded-3xl border border-stone-200/80 p-4 shadow-sm space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-stone-800">
-            Household Ratings
-          </h2>
-          {avg !== null && (
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700">
-              Avg {avg.toFixed(1)} ★
-            </span>
-          )}
+      {/* Single Shared Rating */}
+      <section className="bg-white rounded-3xl border border-stone-200/80 p-4 shadow-sm flex items-center justify-between">
+        <div>
+          <h2 className="text-sm font-semibold text-stone-800">Rating</h2>
+          <p className="text-xs text-stone-400">
+            {sharedRating !== null
+              ? `${sharedRating.toFixed(1)} out of 5`
+              : "Tap a star to rate"}
+          </p>
         </div>
         <StarRating
-          label={settings.partner_a_name}
-          value={recipe.rating_partner_a}
-          onChange={(v) => handleRate("rating_partner_a", v)}
-        />
-        <StarRating
-          label={settings.partner_b_name}
-          value={recipe.rating_partner_b}
-          onChange={(v) => handleRate("rating_partner_b", v)}
+          value={sharedRating !== null ? Math.round(sharedRating) : null}
+          onChange={handleRate}
         />
       </section>
 
