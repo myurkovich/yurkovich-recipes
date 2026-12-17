@@ -1,6 +1,7 @@
 "use client";
 
 import { addRecipeToGroceryList, fetchRecipes } from "@/lib/data-store";
+import { getPersonalFavoriteIds } from "@/lib/personal-store";
 import { getTotalMinutes, Recipe } from "@/lib/types";
 import {
   AlertCircle,
@@ -29,6 +30,7 @@ type FilterTab = (typeof FILTERS)[number];
 
 export default function RecipesPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -44,6 +46,7 @@ export default function RecipesPage() {
         const rList = await fetchRecipes();
         if (mounted) {
           setRecipes(rList);
+          setFavoriteIds(getPersonalFavoriteIds());
         }
       } catch (err) {
         console.error(err);
@@ -67,7 +70,7 @@ export default function RecipesPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return recipes.filter((r) => {
-      if (activeFilter === "Favorites" && !r.is_favorite) return false;
+      if (activeFilter === "Favorites" && !favoriteIds.has(r.id)) return false;
       if (
         (activeFilter === "Dinner" ||
           activeFilter === "Breakfast" ||
@@ -89,7 +92,7 @@ export default function RecipesPage() {
       const inAuthor = (r.created_by || "").toLowerCase().includes(q);
       return inTitle || inTags || inProtein || inIng || inAuthor;
     });
-  }, [recipes, search, activeFilter]);
+  }, [recipes, favoriteIds, search, activeFilter]);
 
   async function handleQuickAddGrocery(
     e: React.MouseEvent,
@@ -228,7 +231,7 @@ export default function RecipesPage() {
                       <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">
                         {recipe.protein}
                       </span>
-                      {recipe.is_favorite && (
+                      {favoriteIds.has(recipe.id) && (
                         <Heart className="w-3.5 h-3.5 fill-terracotta-500 text-terracotta-500 ml-0.5" />
                       )}
                     </div>

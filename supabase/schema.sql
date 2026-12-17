@@ -59,6 +59,7 @@ create index if not exists idx_cook_logs_cooked_at
 -- 4. Shared grocery list
 create table if not exists public.grocery_items (
   id uuid primary key default gen_random_uuid(),
+  list_code text not null default 'default',
   name text not null,
   quantity numeric,
   unit text not null default '',
@@ -67,6 +68,9 @@ create table if not exists public.grocery_items (
   source_recipes text[] not null default '{}',
   created_at timestamptz not null default now()
 );
+
+create index if not exists idx_grocery_items_list_code
+  on public.grocery_items(list_code);
 
 -- 5. Household settings (single-row config for partner names)
 create table if not exists public.household_settings (

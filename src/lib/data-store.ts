@@ -1,5 +1,6 @@
 import { DEMO_GROCERY, DEMO_RECIPES, DEMO_SETTINGS } from "./demo-data";
 import { normalizeName, normalizeUnit } from "./grocery-utils";
+import { getActiveGroceryListCode } from "./personal-store";
 import { getSupabaseClient, isSupabaseConfigured } from "./supabase";
 import {
   CookLog,
@@ -402,13 +403,15 @@ export async function deleteCookLog(logId: string): Promise<void> {
 // ============================================================
 
 export async function fetchGroceryItems(): Promise<GroceryItem[]> {
+  const listCode = getActiveGroceryListCode();
   const supabase = getSupabaseClient();
   if (!supabase) {
-    return readLS<GroceryItem[]>(LS_GROCERY, DEMO_GROCERY);
+    return readLS<GroceryItem[]>(`${LS_GROCERY}_${listCode}`, DEMO_GROCERY);
   }
   const { data, error } = await supabase
     .from("grocery_items")
     .select("*")
+    .eq("list_code", listCode)
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
   return (data || []).map((item) => ({
@@ -426,6 +429,7 @@ export async function addOrMergeGroceryItems(
     source_recipe?: string;
   }>
 ): Promise<GroceryItem[]> {
+  const listCode = getActiveGroceryListCode();
   const existing = await fetchGroceryItems();
   const supabase = getSupabaseClient();
 
@@ -433,6 +437,7 @@ export async function addOrMergeGroceryItems(
   const working = [...existing];
   const toUpdate: GroceryItem[] = [];
   const toInsert: Array<{
+    list_code: string;
     name: string;
     quantity: number | null;
     unit: string;
@@ -488,6 +493,7 @@ export async function addOrMergeGroceryItems(
       }
     } else {
       const newEntry = {
+        list_code: listCode,
         name: cleanName,
         quantity: item.quantity,
         unit: normUnit,
@@ -510,7 +516,7 @@ export async function addOrMergeGroceryItems(
         ? { ...item, id: `local-g-${crypto.randomUUID()}` }
         : item
     );
-    writeLS(LS_GROCERY, finalLocal);
+    writeLS(`${LS_GROCERY}_${listCode}`, finalLocal);
     return finalLocal;
   }
 
@@ -553,11 +559,12 @@ export async function addRecipeToGroceryList(
 }
 
 export async function toggleGroceryItem(id: string, checked: boolean): Promise<void> {
+  const listCode = getActiveGroceryListCode();
   const supabase = getSupabaseClient();
   if (!supabase) {
-    const all = readLS<GroceryItem[]>(LS_GROCERY, DEMO_GROCERY);
+    const all = readLS<GroceryItem[]>(`${LS_GROCERY}_${listCode}`, DEMO_GROCERY);
     writeLS(
-      LS_GROCERY,
+      `${LS_GROCERY}_${listCode}`,
       all.map((g) => (g.id === id ? { ...g, checked } : g))
     );
     return;
@@ -565,48 +572,60 @@ export async function toggleGroceryItem(id: string, checked: boolean): Promise<v
   const { error } = await supabase
     .from("grocery_items")
     .update({ checked })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("list_code", listCode);
   if (error) throw new Error(error.message);
 }
 
 export async function deleteGroceryItem(id: string): Promise<void> {
+  const listCode = getActiveGroceryListCode();
   const supabase = getSupabaseClient();
   if (!supabase) {
-    const all = readLS<GroceryItem[]>(LS_GROCERY, DEMO_GROCERY);
+    const all = readLS<GroceryItem[]>(`${LS_GROCERY}_${listCode}`, DEMO_GROCERY);
     writeLS(
-      LS_GROCERY,
+      `${LS_GROCERY}_${listCode}`,
       all.filter((g) => g.id !== id)
     );
-    return;
-  }
-  const { error } = await supabase.from("grocery_items").delete().eq("id", id);
-  if (error) throw new Error(error.message);
-}
-
-export async function clearCheckedGroceryItems(): Promise<void> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    const all = readLS<GroceryItem[]>(LS_GROCERY, DEMO_GROCERY);
-    writeLS(
-      LS_GROCERY,
-      all.filter((g) => !g.checked)
-    );
-    return;
-  }
-  const { error } = await supabase.from("grocery_items").delete().eq("checked", true);
-  if (error) throw new Error(error.message);
-}
-
-export async function clearAllGroceryItems(): Promise<void> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    writeLS(LS_GROCERY, []);
     return;
   }
   const { error } = await supabase
     .from("grocery_items")
     .delete()
-    .neq("id", "00000000-0000-0000-0000-000000000000");
+    .eq("id", id)
+    .eq("list_code", listCode);
+  if (error) throw new Error(error.message);
+}
+
+export async function clearCheckedGroceryItems(): Promise<void> {
+  const listCode = getActiveGroceryListCode();
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    const all = readLS<GroceryItem[]>(`${LS_GROCERY}_${listCode}`, DEMO_GROCERY);
+    writeLS(
+      `${LS_GROCERY}_${listCode}`,
+      all.filter((g) => !g.checked)
+    );
+    return;
+  }
+  const { error } = await supabase
+    .from("grocery_items")
+    .delete()
+    .eq("list_code", listCode)
+    .eq("checked", true);
+  if (error) throw new Error(error.message);
+}
+
+export async function clearAllGroceryItems(): Promise<void> {
+  const listCode = getActiveGroceryListCode();
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    writeLS(`${LS_GROCERY}_${listCode}`, []);
+    return;
+  }
+  const { error } = await supabase
+    .from("grocery_items")
+    .delete()
+    .eq("list_code", listCode);
   if (error) throw new Error(error.message);
 }
 

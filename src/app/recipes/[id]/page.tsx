@@ -5,8 +5,11 @@ import {
   deleteRecipe,
   fetchRecipeById,
   logRecipeCooked,
-  updateRecipeRatings,
 } from "@/lib/data-store";
+import {
+  isPersonalFavorite,
+  togglePersonalFavorite,
+} from "@/lib/personal-store";
 import { formatAmount } from "@/lib/grocery-utils";
 import { getTotalMinutes, Recipe } from "@/lib/types";
 import {
@@ -36,6 +39,7 @@ export default function RecipeDetailPage() {
   const id = String(params.id || "");
 
   const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [isFavorite, setIsFavorite] = useState(false);
   const [loading, setLoading] = useState(true);
   const [multiplier, setMultiplier] = useState(1);
   const [checkedIngs, setCheckedIngs] = useState<Record<string, boolean>>({});
@@ -55,6 +59,7 @@ export default function RecipeDetailPage() {
         const r = await fetchRecipeById(id);
         if (mounted) {
           setRecipe(r);
+          if (r) setIsFavorite(isPersonalFavorite(r.id));
         }
       } catch (err) {
         console.error(err);
@@ -104,11 +109,11 @@ export default function RecipeDetailPage() {
     setTimeout(() => setToast(null), 2600);
   }
 
-  async function handleToggleFavorite() {
+  function handleToggleFavorite() {
     if (!recipe) return;
-    const next = !recipe.is_favorite;
-    setRecipe({ ...recipe, is_favorite: next });
-    await updateRecipeRatings(recipe.id, { is_favorite: next });
+    const next = togglePersonalFavorite(recipe.id);
+    setIsFavorite(next);
+    showToast(next ? "Added to your favorites" : "Removed from your favorites");
   }
 
   async function handleAddToGrocery() {
@@ -199,7 +204,7 @@ export default function RecipeDetailPage() {
           >
             <Heart
               className={`w-5 h-5 ${
-                recipe.is_favorite
+                isFavorite
                   ? "fill-terracotta-500 text-terracotta-500"
                   : "text-stone-400"
               }`}

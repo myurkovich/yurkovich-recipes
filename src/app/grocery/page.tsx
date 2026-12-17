@@ -14,15 +14,23 @@ import {
   toggleGroceryItem,
 } from "@/lib/data-store";
 import { normalizeName } from "@/lib/grocery-utils";
+import {
+  getGroceryListInfo,
+  resetToPrivateGroceryList,
+  setSharedGroceryListCode,
+} from "@/lib/personal-store";
 import { formatAmount, sortAisleOrder } from "@/lib/grocery-utils";
 import { AISLES, COMMON_UNITS, GroceryItem, Recipe } from "@/lib/types";
 import {
   BookPlus,
   Check,
   CheckCheck,
+  Copy,
+  Lock,
   Plus,
   ShoppingCart,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -41,6 +49,15 @@ export default function GroceryPage() {
   const [learnedAisles, setLearnedAisles] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState(false);
 
+  // Household / Private grocery list sharing modal
+  const [listInfo, setListInfo] = useState<{ code: string; isCustomShared: boolean }>({
+    code: "",
+    isCustomShared: false,
+  });
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareCodeInput, setShareCodeInput] = useState("");
+  const [shareError, setShareError] = useState<string | null>(null);
+
   // Multi-recipe picker modal
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedRecipeIds, setSelectedRecipeIds] = useState<Record<string, boolean>>({});
@@ -50,6 +67,9 @@ export default function GroceryPage() {
 
   useEffect(() => {
     let mounted = true;
+    const info = getGroceryListInfo();
+    setListInfo(info);
+    setShareCodeInput(info.isCustomShared ? info.code : "");
     Promise.all([fetchGroceryItems(), fetchRecipes(), fetchLearnedAisles()])
       .then(([g, r, aisles]) => {
         if (mounted) {
@@ -65,6 +85,46 @@ export default function GroceryPage() {
       mounted = false;
     };
   }, []);
+
+  async function reloadGroceryList() {
+    setLoading(true);
+    try {
+      const g = await fetchGroceryItems();
+      setItems(g);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleLinkSharedCode(e: React.FormEvent) {
+    e.preventDefault();
+    setShareError(null);
+    try {
+      const code = setSharedGroceryListCode(shareCodeInput);
+      setListInfo({ code, isCustomShared: true });
+      setShareCodeInput(code);
+      setShareOpen(false);
+      showToast(`Linked to shared list "${code}"`);
+      await reloadGroceryList();
+    } catch (err) {
+      setShareError(err instanceof Error ? err.message : "Invalid code");
+    }
+  }
+
+  async function handleSwitchToPrivate() {
+    const fresh = resetToPrivateGroceryList();
+    setListInfo({ code: fresh, isCustomShared: false });
+    setShareCodeInput("");
+    setShareOpen(false);
+    showToast("Switched to a fresh private list");
+    await reloadGroceryList();
+  }
+
+  function handleCopyCode() {
+    if (!listInfo.code) return;
+    navigator.clipboard?.writeText(listInfo.code).catch(() => {});
+    showToast(`Copied code "${listInfo.code}"`);
+  }
 
   function showToast(msg: string) {
     setToast(msg);
@@ -191,17 +251,31 @@ export default function GroceryPage() {
       )}
 
       {/* Header */}
-      <header className="flex items-center justify-between pt-1">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-sage-600">
-            Auto-Merged by Aisle
-          </p>
+      <header className="flex items-center justify-between pt-1 gap-2">
+        <div className="min-w-0">
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white border border-stone-200 text-stone-600 hover:border-terracotta-400 mb-1 transition"
+          >
+            {listInfo.isCustomShared ? (
+              <>
+                <Users className="w-3 h-3 text-sage-600" />
+                <span>Shared: {listInfo.code}</span>
+              </>
+            ) : (
+              <>
+                <Lock className="w-3 h-3 text-stone-400" />
+                <span>Private List · Share</span>
+              </>
+            )}
+          </button>
           <h1 className="text-2xl font-bold text-stone-900">Grocery List</h1>
         </div>
         <button
           type="button"
           onClick={() => setPickerOpen(true)}
-          className="inline-flex items-center gap-1.5 min-h-[42px] px-3.5 rounded-2xl bg-terracotta-500 hover:bg-terracotta-600 text-white text-xs font-semibold shadow-sm transition"
+          className="shrink-0 inline-flex items-center gap-1.5 min-h-[42px] px-3.5 rounded-2xl bg-terracotta-500 hover:bg-terracotta-600 text-white text-xs font-semibold shadow-sm transition"
         >
           <BookPlus className="w-4 h-4" />
           From Recipes
@@ -408,6 +482,91 @@ export default function GroceryPage() {
               </ul>
             </section>
           ))}
+        </div>
+      )}
+
+      {/* Share / Link Household List Modal */}
+      {shareOpen && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-stone-100 flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-stone-900">
+                  Sync Grocery List
+                </h2>
+                <p className="text-xs text-stone-500">
+                  Share a list with your spouse or household
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShareOpen(false)}
+                className="w-9 h-9 rounded-full bg-stone-100 flex items-center justify-center text-stone-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="rounded-2xl bg-stone-50 border border-stone-200/80 p-3.5 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-400">
+                    Current List Code
+                  </p>
+                  <p className="text-sm font-bold text-[#0F2547] truncate">
+                    {listInfo.code || "—"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyCode}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-xs font-semibold text-stone-700 hover:bg-stone-100 shrink-0"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy
+                </button>
+              </div>
+
+              <form onSubmit={handleLinkSharedCode} className="space-y-2.5">
+                <label className="block text-xs font-semibold text-stone-700">
+                  Enter a Household Code to share a list
+                </label>
+                <input
+                  type="text"
+                  value={shareCodeInput}
+                  onChange={(e) => {
+                    setShareCodeInput(e.target.value);
+                    setShareError(null);
+                  }}
+                  placeholder="e.g., matt-abby"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500"
+                />
+                <p className="text-[11px] text-stone-500">
+                  Anyone who enters the exact same code sees and edits the same
+                  grocery list. Recipes remain shared globally.
+                </p>
+                {shareError && (
+                  <p className="text-xs text-red-600">{shareError}</p>
+                )}
+                <button
+                  type="submit"
+                  className="w-full min-h-[46px] rounded-2xl bg-[#0F2547] hover:opacity-95 text-white text-sm font-semibold transition"
+                >
+                  Use Shared Code
+                </button>
+              </form>
+
+              {listInfo.isCustomShared && (
+                <button
+                  type="button"
+                  onClick={handleSwitchToPrivate}
+                  className="w-full py-2 text-xs font-semibold text-stone-500 hover:text-stone-800"
+                >
+                  Unlink and start a new private list
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

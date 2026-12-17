@@ -1,6 +1,7 @@
 "use client";
 
 import { deleteCookLog, fetchRecipes } from "@/lib/data-store";
+import { getPersonalFavoriteIds } from "@/lib/personal-store";
 import { Recipe } from "@/lib/types";
 import {
   Calendar,
@@ -15,11 +16,15 @@ import { useEffect, useMemo, useState } from "react";
 
 export default function StatsPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchRecipes()
-      .then(setRecipes)
+      .then((list) => {
+        setRecipes(list);
+        setFavoriteIds(getPersonalFavoriteIds());
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -36,7 +41,7 @@ export default function StatsPage() {
     );
 
     const favorites = recipes
-      .filter((r) => r.is_favorite)
+      .filter((r) => favoriteIds.has(r.id))
       .sort((a, b) => (b.cook_logs?.length || 0) - (a.cook_logs?.length || 0));
 
     const mostCooked = [...recipes]
@@ -76,7 +81,7 @@ export default function StatsPage() {
       contributors,
       recentLogs: allLogs.slice(0, 10),
     };
-  }, [recipes]);
+  }, [recipes, favoriteIds]);
 
   async function handleRemoveLog(logId: string) {
     await deleteCookLog(logId);
@@ -117,7 +122,7 @@ export default function StatsPage() {
             {loading ? "–" : stats.favoritesCount}
           </p>
           <p className="text-[11px] font-medium text-stone-500 mt-0.5">
-            Favorites
+            My Favorites
           </p>
         </div>
       </div>
@@ -126,7 +131,7 @@ export default function StatsPage() {
       <section className="bg-white rounded-3xl border border-stone-200/80 p-4 shadow-sm space-y-3">
         <div className="flex items-center gap-2">
           <Heart className="w-4 h-4 fill-terracotta-500 text-terracotta-500" />
-          <h2 className="text-sm font-bold text-stone-900">Favorites</h2>
+          <h2 className="text-sm font-bold text-stone-900">My Favorites</h2>
         </div>
         {stats.favorites.length === 0 ? (
           <p className="text-xs text-stone-400">

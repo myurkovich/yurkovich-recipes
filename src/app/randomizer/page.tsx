@@ -1,6 +1,7 @@
 "use client";
 
 import { addRecipeToGroceryList, fetchRecipes } from "@/lib/data-store";
+import { getPersonalFavoriteIds } from "@/lib/personal-store";
 import {
   getTotalMinutes,
   MEAL_TYPES,
@@ -21,6 +22,7 @@ import { useEffect, useMemo, useState } from "react";
 
 export default function RandomizerPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
 
   const [mealType, setMealType] = useState<string>("All");
@@ -36,7 +38,10 @@ export default function RandomizerPage() {
 
   useEffect(() => {
     fetchRecipes()
-      .then(setRecipes)
+      .then((list) => {
+        setRecipes(list);
+        setFavoriteIds(getPersonalFavoriteIds());
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -46,14 +51,14 @@ export default function RandomizerPage() {
       if (mealType !== "All" && r.meal_type !== mealType) return false;
       if (protein !== "All" && r.protein !== protein) return false;
       if (maxMinutes > 0 && getTotalMinutes(r) > maxMinutes) return false;
-      if (favoritesOnly && !r.is_favorite) return false;
+      if (favoritesOnly && !favoriteIds.has(r.id)) return false;
       if (notRecentOnly) {
         const lastCook = r.cook_logs?.[0]?.cooked_at;
         if (lastCook && new Date(lastCook).getTime() > cutoff) return false;
       }
       return true;
     });
-  }, [recipes, mealType, protein, maxMinutes, favoritesOnly, notRecentOnly]);
+  }, [recipes, favoriteIds, mealType, protein, maxMinutes, favoritesOnly, notRecentOnly]);
 
   function spin(excludeCurrent = false) {
     const nextSkipped =
@@ -270,7 +275,7 @@ export default function RandomizerPage() {
             <span className="px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 font-medium">
               {winner.protein}
             </span>
-            {winner.is_favorite && (
+            {favoriteIds.has(winner.id) && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-terracotta-50 text-terracotta-700 font-semibold">
                 <Heart className="w-3.5 h-3.5 fill-terracotta-500 text-terracotta-500" />
                 Favorite
