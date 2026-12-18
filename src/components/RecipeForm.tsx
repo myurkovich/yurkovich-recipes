@@ -8,15 +8,23 @@ import {
   Recipe,
 } from "@/lib/types";
 import { guessAisle } from "@/lib/aisle-classifier";
-import { fetchLearnedAisles, RecipeUpsertInput, rememberItemAisles } from "@/lib/data-store";
+import {
+  fetchLearnedAisles,
+  RecipeUpsertInput,
+  rememberItemAisles,
+} from "@/lib/data-store";
+import type { ImportedRecipeData } from "@/lib/recipe-parser";
 import {
   ArrowDown,
   ArrowUp,
+  CheckCircle2,
   ClipboardPaste,
+  Link2,
+  Loader2,
   Plus,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const LAST_AUTHOR_KEY = "hr_last_author_v1";
 
@@ -31,6 +39,7 @@ interface IngredientDraft {
 
 interface RecipeFormProps {
   initial?: Recipe;
+  initialImportUrl?: string;
   submitLabel: string;
   onSubmit: (data: RecipeUpsertInput) => Promise<void>;
   onCancel: () => void;
@@ -38,6 +47,7 @@ interface RecipeFormProps {
 
 export function RecipeForm({
   initial,
+  initialImportUrl,
   submitLabel,
   onSubmit,
   onCancel,
@@ -46,13 +56,24 @@ export function RecipeForm({
   const [description, setDescription] = useState(initial?.description || "");
   const [mealType, setMealType] = useState(initial?.meal_type || "Dinner");
   const [protein, setProtein] = useState(initial?.protein || "Chicken");
-  const [prepMinutes, setPrepMinutes] = useState(String(initial?.prep_minutes ?? 15));
-  const [cookMinutes, setCookMinutes] = useState(String(initial?.cook_minutes ?? 25));
+  const [prepMinutes, setPrepMinutes] = useState(
+    String(initial?.prep_minutes ?? 15)
+  );
+  const [cookMinutes, setCookMinutes] = useState(
+    String(initial?.cook_minutes ?? 25)
+  );
   const [servings, setServings] = useState(String(initial?.servings ?? 4));
   const [tagsText, setTagsText] = useState((initial?.tags || []).join(", "));
   const [imageUrl, setImageUrl] = useState(initial?.image_url || "");
   const [sourceUrl, setSourceUrl] = useState(initial?.source_url || "");
   const [createdBy, setCreatedBy] = useState(initial?.created_by || "");
+
+  // Link importer state (shown when creating a new recipe)
+  const [importUrl, setImportUrl] = useState(initialImportUrl || "");
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importSuccess, setImportSuccess] = useState<string | null>(null);
+  const autoImportedRef = useRef(false);
 
   useEffect(() => {
     if (initial?.created_by) return;
@@ -64,22 +85,43 @@ export function RecipeForm({
     }
   }, [initial?.created_by]);
 
-  const [learnedAisles, setLearnedAisles] = useState<Record<string, string>>({});
+  const [learnedAisles, setLearnedAisles] = useState<Record<string, string>>(
+    {}
+  );
+  const learnedAislesRef = useRef<Record<string, string>>({});
+
   const [ingredients, setIngredients] = useState<IngredientDraft[]>(
     initial?.ingredients && initial.ingredients.length > 0
       ? initial.ingredients.map((i) => ({
           name: i.name,
-          quantity: i.quantity !== null && i.quantity !== undefined ? String(i.quantity) : "",
+          quantity:
+            i.quantity !== null && i.quantity !== undefined
+              ? String(i.quantity)
+              : "",
           unit: i.unit || "",
           aisle: i.aisle || "Pantry",
           notes: i.notes || "",
           aisleTouched: true,
         }))
-      : [{ name: "", quantity: "", unit: "cup", aisle: "Pantry", notes: "", aisleTouched: false }]
+      : [
+          {
+            name: "",
+            quantity: "",
+            unit: "cup",
+            aisle: "Pantry",
+            notes: "",
+            aisleTouched: false,
+          },
+        ]
   );
 
   useEffect(() => {
-    fetchLearnedAisles().then(setLearnedAisles).catch(() => {});
+    fetchLearnedAisles()
+      .then((map) => {
+        setLearnedAisles(map);
+        learnedAislesRef.current = map;
+      })
+      .catch(() => {});
   }, []);
 
   const [instructions, setInstructions] = useState<string[]>(
@@ -93,10 +135,104 @@ export function RecipeForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const runLinkImport = useCallback(async (targetUrl: string) => {
+    const trimmed = targetUrl.trim();
+    if (!trimmed) {
+      setImportError("Paste a recipe link to import.");
+      return;
+    }
+
+    setImporting(true);
+    setImportError(null);
+    setImportSuccess(null);
+
+    try {
+      const res = await fetch("/api/import-recipe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: trimmed }),
+      });
+
+      const payload = (await res.json().catch(() => ({}))) as {
+        recipe?: ImportedRecipeData;
+        error?: string;
+      };
+
+      if (!res.ok || !payload.recipe) {
+        setImportError(
+          payload.error || "Could not import a recipe from that link."
+        );
+        return;
+      }
+
+      const r = payload.recipe;
+      setTitle(r.title);
+      if (r.description) setDescription(r.description);
+      if (r.meal_type) setMealType(r.meal_type);
+      if (r.protein) setProtein(r.protein);
+      setPrepMinutes(String(r.prep_minutes ?? 10));
+      setCookMinutes(String(r.cook_minutes ?? 20));
+      setServings(String(r.servings ?? 4));
+      if (r.tags && r.tags.length > 0) setTagsText(r.tags.join(", "));
+      if (r.image_url) setImageUrl(r.image_url);
+      setSourceUrl(r.source_url);
+
+      if (r.ingredients && r.ingredients.length > 0) {
+        setIngredients(
+          r.ingredients.map((ing) => ({
+            name: ing.name,
+            quantity:
+              ing.quantity !== null && ing.quantity !== undefined
+                ? String(ing.quantity)
+                : "",
+            unit: ing.unit || "",
+            aisle: guessAisle(ing.name, learnedAislesRef.current),
+            notes: ing.notes || "",
+            aisleTouched: false,
+          }))
+        );
+      }
+
+      if (r.instructions && r.instructions.length > 0) {
+        setInstructions(r.instructions);
+      }
+
+      let host = "link";
+      try {
+        host = new URL(r.source_url).hostname.replace(/^www\./i, "");
+      } catch {
+        // ignore
+      }
+      setImportSuccess(
+        `Imported from ${host} (${r.ingredients.length} ingredients, ${r.instructions.length} steps). Review below and tap Save Recipe.`
+      );
+    } catch {
+      setImportError(
+        "Network error while importing. Check your connection and try again."
+      );
+    } finally {
+      setImporting(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!initial && initialImportUrl && !autoImportedRef.current) {
+      autoImportedRef.current = true;
+      void runLinkImport(initialImportUrl);
+    }
+  }, [initial, initialImportUrl, runLinkImport]);
+
   function addIngredientRow() {
     setIngredients((prev) => [
       ...prev,
-      { name: "", quantity: "", unit: "", aisle: "Pantry", notes: "", aisleTouched: false },
+      {
+        name: "",
+        quantity: "",
+        unit: "",
+        aisle: "Pantry",
+        notes: "",
+        aisleTouched: false,
+      },
     ]);
   }
 
@@ -212,6 +348,64 @@ export function RecipeForm({
 
   return (
     <form onSubmit={handleFormSubmit} className="space-y-6 pb-8">
+      {/* Quick Import from Link (only on new recipes) */}
+      {!initial && (
+        <section className="bg-terracotta-50/70 rounded-3xl border border-terracotta-200/80 p-4 space-y-2.5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <Link2 className="w-4 h-4 text-terracotta-600" />
+            <h2 className="text-sm font-semibold text-stone-800">
+              Import from a Link
+            </h2>
+          </div>
+          <p className="text-xs text-stone-600">
+            Paste a recipe URL from any food blog and Simmer will auto-fill the
+            ingredients, aisles, and steps.
+          </p>
+          <div className="flex gap-2">
+            <input
+              type="url"
+              inputMode="url"
+              value={importUrl}
+              onChange={(e) => setImportUrl(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void runLinkImport(importUrl);
+                }
+              }}
+              placeholder="https://www.budgetbytes.com/..."
+              className="flex-1 min-h-[44px] px-3.5 rounded-xl border border-stone-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500"
+            />
+            <button
+              type="button"
+              disabled={importing || !importUrl.trim()}
+              onClick={() => void runLinkImport(importUrl)}
+              className="min-h-[44px] px-4 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-1.5 shrink-0 transition"
+            >
+              {importing ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Importing</span>
+                </>
+              ) : (
+                <span>Import</span>
+              )}
+            </button>
+          </div>
+          {importError && (
+            <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+              {importError}
+            </p>
+          )}
+          {importSuccess && (
+            <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 flex items-start gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <span>{importSuccess}</span>
+            </p>
+          )}
+        </section>
+      )}
+
       {error && (
         <div className="rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3">
           {error}
@@ -438,7 +632,9 @@ export function RecipeForm({
                 />
                 <select
                   value={ing.unit}
-                  onChange={(e) => updateIngredient(idx, { unit: e.target.value })}
+                  onChange={(e) =>
+                    updateIngredient(idx, { unit: e.target.value })
+                  }
                   className="min-h-[40px] px-2 rounded-xl border border-stone-300 bg-white text-sm"
                 >
                   {COMMON_UNITS.map((u) => (
@@ -450,7 +646,10 @@ export function RecipeForm({
                 <select
                   value={ing.aisle}
                   onChange={(e) =>
-                    updateIngredient(idx, { aisle: e.target.value, aisleTouched: true })
+                    updateIngredient(idx, {
+                      aisle: e.target.value,
+                      aisleTouched: true,
+                    })
                   }
                   className="min-h-[40px] px-2 rounded-xl border border-stone-300 bg-white text-sm"
                 >
@@ -464,7 +663,9 @@ export function RecipeForm({
               <input
                 type="text"
                 value={ing.notes}
-                onChange={(e) => updateIngredient(idx, { notes: e.target.value })}
+                onChange={(e) =>
+                  updateIngredient(idx, { notes: e.target.value })
+                }
                 placeholder="Prep note (optional: diced, boneless, etc.)"
                 className="w-full min-h-[38px] px-3 rounded-xl border border-stone-200 bg-white text-xs text-stone-600"
               />
@@ -501,7 +702,8 @@ export function RecipeForm({
         {pasteBoxOpen && (
           <div className="p-3 rounded-2xl bg-terracotta-50/60 border border-terracotta-100 space-y-2">
             <p className="text-xs text-stone-600">
-              Paste instructions (one step per line) and we&apos;ll split them automatically:
+              Paste instructions (one step per line) and we&apos;ll split them
+              automatically:
             </p>
             <textarea
               rows={4}
