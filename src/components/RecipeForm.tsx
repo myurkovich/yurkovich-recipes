@@ -13,12 +13,16 @@ import {
   RecipeUpsertInput,
   rememberItemAisles,
 } from "@/lib/data-store";
-import type { ImportedRecipeData } from "@/lib/recipe-parser";
+import {
+  parseRecipeFromText,
+  type ImportedRecipeData,
+} from "@/lib/recipe-parser";
 import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
   ClipboardPaste,
+  FileText,
   Link2,
   Loader2,
   Plus,
@@ -68,8 +72,10 @@ export function RecipeForm({
   const [sourceUrl, setSourceUrl] = useState(initial?.source_url || "");
   const [createdBy, setCreatedBy] = useState(initial?.created_by || "");
 
-  // Link importer state (shown when creating a new recipe)
+  // Quick Import state (2 tabs: Link + Smart Paste Recipe)
+  const [importTab, setImportTab] = useState<"link" | "paste">("link");
   const [importUrl, setImportUrl] = useState(initialImportUrl || "");
+  const [smartPasteText, setSmartPasteText] = useState("");
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [importSuccess, setImportSuccess] = useState<string | null>(null);
@@ -135,37 +141,8 @@ export function RecipeForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const runLinkImport = useCallback(async (targetUrl: string) => {
-    const trimmed = targetUrl.trim();
-    if (!trimmed) {
-      setImportError("Paste a recipe link to import.");
-      return;
-    }
-
-    setImporting(true);
-    setImportError(null);
-    setImportSuccess(null);
-
-    try {
-      const res = await fetch("/api/import-recipe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: trimmed }),
-      });
-
-      const payload = (await res.json().catch(() => ({}))) as {
-        recipe?: ImportedRecipeData;
-        error?: string;
-      };
-
-      if (!res.ok || !payload.recipe) {
-        setImportError(
-          payload.error || "Could not import a recipe from that link."
-        );
-        return;
-      }
-
-      const r = payload.recipe;
+  const applyImportedRecipe = useCallback(
+    (r: ImportedRecipeData, sourceLabel: string) => {
       setTitle(r.title);
       if (r.description) setDescription(r.description);
       if (r.meal_type) setMealType(r.meal_type);
@@ -175,7 +152,7 @@ export function RecipeForm({
       setServings(String(r.servings ?? 4));
       if (r.tags && r.tags.length > 0) setTagsText(r.tags.join(", "));
       if (r.image_url) setImageUrl(r.image_url);
-      setSourceUrl(r.source_url);
+      if (r.source_url) setSourceUrl(r.source_url);
 
       if (r.ingredients && r.ingredients.length > 0) {
         setIngredients(
@@ -197,23 +174,82 @@ export function RecipeForm({
         setInstructions(r.instructions);
       }
 
-      let host = "link";
-      try {
-        host = new URL(r.source_url).hostname.replace(/^www\./i, "");
-      } catch {
-        // ignore
-      }
       setImportSuccess(
-        `Imported from ${host} (${r.ingredients.length} ingredients, ${r.instructions.length} steps). Review below and tap Save Recipe.`
+        `Imported from ${sourceLabel} (${r.ingredients.length} ingredients, ${r.instructions.length} steps). Review below and tap Save Recipe.`
       );
-    } catch {
-      setImportError(
-        "Network error while importing. Check your connection and try again."
-      );
-    } finally {
-      setImporting(false);
+    },
+    []
+  );
+
+  const runLinkImport = useCallback(
+    async (targetUrl: string) => {
+      const trimmed = targetUrl.trim();
+      if (!trimmed) {
+        setImportError("Paste a recipe link to import.");
+        return;
+      }
+
+      setImporting(true);
+      setImportError(null);
+      setImportSuccess(null);
+
+      try {
+        const res = await fetch("/api/import-recipe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: trimmed }),
+        });
+
+        const payload = (await res.json().catch(() => ({}))) as {
+          recipe?: ImportedRecipeData;
+          error?: string;
+        };
+
+        if (!res.ok || !payload.recipe) {
+          setImportError(
+            payload.error || "Could not import a recipe from that link."
+          );
+          return;
+        }
+
+        let host = "link";
+        try {
+          host = new URL(payload.recipe.source_url).hostname.replace(
+            /^www\./i,
+            ""
+          );
+        } catch {
+          // ignore
+        }
+        applyImportedRecipe(payload.recipe, host);
+      } catch {
+        setImportError(
+          "Network error while importing. Try the Paste Recipe tab instead."
+        );
+      } finally {
+        setImporting(false);
+      }
+    },
+    [applyImportedRecipe]
+  );
+
+  const handleSmartPaste = () => {
+    setImportError(null);
+    setImportSuccess(null);
+    if (!smartPasteText.trim()) {
+      setImportError("Paste a copied recipe first.");
+      return;
     }
-  }, []);
+    const parsed = parseRecipeFromText(smartPasteText, importUrl.trim());
+    if (!parsed) {
+      setImportError(
+        "Couldn't spot ingredients or steps in that text. Include the Ingredients and Instructions lines and try again."
+      );
+      return;
+    }
+    applyImportedRecipe(parsed, "pasted recipe");
+    setSmartPasteText("");
+  };
 
   useEffect(() => {
     if (!initial && initialImportUrl && !autoImportedRef.current) {
@@ -348,55 +384,126 @@ export function RecipeForm({
 
   return (
     <form onSubmit={handleFormSubmit} className="space-y-6 pb-8">
-      {/* Quick Import from Link (only on new recipes) */}
+      {/* Quick Import Card (Link + Smart Paste Recipe) */}
       {!initial && (
-        <section className="bg-terracotta-50/70 rounded-3xl border border-terracotta-200/80 p-4 space-y-2.5 shadow-sm">
-          <div className="flex items-center gap-2">
-            <Link2 className="w-4 h-4 text-terracotta-600" />
-            <h2 className="text-sm font-semibold text-stone-800">
-              Import from a Link
-            </h2>
-          </div>
-          <p className="text-xs text-stone-600">
-            Paste a recipe URL from any food blog and Simmer will auto-fill the
-            ingredients, aisles, and steps.
-          </p>
-          <div className="flex gap-2">
-            <input
-              type="url"
-              inputMode="url"
-              value={importUrl}
-              onChange={(e) => setImportUrl(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void runLinkImport(importUrl);
-                }
-              }}
-              placeholder="https://www.budgetbytes.com/..."
-              className="flex-1 min-h-[44px] px-3.5 rounded-xl border border-stone-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500"
-            />
+        <section className="bg-terracotta-50/70 rounded-3xl border border-terracotta-200/80 p-4 space-y-3 shadow-sm">
+          {/* Segmented toggle */}
+          <div className="grid grid-cols-2 gap-1.5 bg-white/80 p-1 rounded-2xl border border-terracotta-200/60">
             <button
               type="button"
-              disabled={importing || !importUrl.trim()}
-              onClick={() => void runLinkImport(importUrl)}
-              className="min-h-[44px] px-4 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-1.5 shrink-0 transition"
+              onClick={() => {
+                setImportTab("link");
+                setImportError(null);
+              }}
+              className={`py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                importTab === "link"
+                  ? "bg-terracotta-500 text-white shadow-xs"
+                  : "text-stone-600 hover:text-stone-900"
+              }`}
             >
-              {importing ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Importing</span>
-                </>
-              ) : (
-                <span>Import</span>
-              )}
+              <Link2 className="w-3.5 h-3.5" />
+              From Link
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setImportTab("paste");
+                setImportError(null);
+              }}
+              className={`py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                importTab === "paste"
+                  ? "bg-terracotta-500 text-white shadow-xs"
+                  : "text-stone-600 hover:text-stone-900"
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Paste Recipe
             </button>
           </div>
-          {importError && (
-            <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
-              {importError}
-            </p>
+
+          {importTab === "link" ? (
+            <div className="space-y-2">
+              <p className="text-xs text-stone-600">
+                Paste a recipe URL and Simmer will try to auto-fill the
+                ingredients, aisles, and steps.
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  inputMode="url"
+                  value={importUrl}
+                  onChange={(e) => setImportUrl(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void runLinkImport(importUrl);
+                    }
+                  }}
+                  placeholder="https://..."
+                  className="flex-1 min-h-[44px] px-3.5 rounded-xl border border-stone-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500"
+                />
+                <button
+                  type="button"
+                  disabled={importing || !importUrl.trim()}
+                  onClick={() => void runLinkImport(importUrl)}
+                  className="min-h-[44px] px-4 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-1.5 shrink-0 transition"
+                >
+                  {importing ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Importing</span>
+                    </>
+                  ) : (
+                    <span>Import</span>
+                  )}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-xs text-stone-600">
+                Works on <strong>every site</strong> (even paywalls &amp;
+                social posts): copy the recipe card or text, paste it below, and
+                tap Auto-Fill.
+              </p>
+              <textarea
+                rows={5}
+                value={smartPasteText}
+                onChange={(e) => setSmartPasteText(e.target.value)}
+                placeholder={
+                  "Garlic Butter Chicken\nPrep Time: 10 mins | Cook Time: 20 mins | Servings: 4\n\nIngredients\n1.5 lb chicken breast\n2 tbsp butter\n3 cloves garlic, minced\n\nInstructions\n1. Season chicken...\n2. Sear in butter..."
+                }
+                className="w-full p-3 rounded-xl border border-stone-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500"
+              />
+              <button
+                type="button"
+                disabled={!smartPasteText.trim()}
+                onClick={handleSmartPaste}
+                className="w-full min-h-[44px] rounded-xl bg-terracotta-500 hover:bg-terracotta-600 disabled:opacity-50 text-white text-sm font-semibold transition"
+              >
+                Auto-Fill Recipe Form
+              </button>
+            </div>
           )}
+
+          {importError && (
+            <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 space-y-2">
+              <p>{importError}</p>
+              {importTab === "link" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImportTab("paste");
+                    setImportError(null);
+                  }}
+                  className="inline-flex items-center gap-1 font-semibold text-terracotta-700 underline"
+                >
+                  Switch to Paste Recipe →
+                </button>
+              )}
+            </div>
+          )}
+
           {importSuccess && (
             <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 flex items-start gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />

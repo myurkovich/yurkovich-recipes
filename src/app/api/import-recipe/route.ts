@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { parseRecipeFromHtml } from "@/lib/recipe-parser";
+import {
+  parseRecipeFromHtml,
+  parseRecipeFromText,
+  type ImportedRecipeData,
+} from "@/lib/recipe-parser";
 
 function isBlockedHostname(hostname: string): boolean {
   const h = hostname.toLowerCase();
@@ -12,11 +16,29 @@ function isBlockedHostname(hostname: string): boolean {
   ) {
     return true;
   }
-  // Block private IPv4 ranges
   if (/^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) {
     return true;
   }
   return false;
+}
+
+async function fetchWithTimeout(
+  url: string,
+  headers: Record<string, string>,
+  ms = 9000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+      headers,
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 export async function POST(request: Request) {
@@ -61,57 +83,74 @@ export async function POST(request: Request) {
       );
     }
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const targetUrl = parsedUrl.toString();
+    let recipe: ImportedRecipeData | null = null;
+    let blockedBySite = false;
 
-    let html = "";
+    // Tier 1: Direct fetch with full desktop Chrome browser headers
     try {
-      const res = await fetch(parsedUrl.toString(), {
-        method: "GET",
-        redirect: "follow",
-        signal: controller.signal,
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
-          Accept:
-            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "Accept-Language": "en-US,en;q=0.9",
-        },
-      });
-
-      if (!res.ok) {
-        return NextResponse.json(
-          {
-            error:
-              res.status === 403 || res.status === 401
-                ? "That website blocked automatic importing (paywall or bot protection). Try another site or paste the steps below."
-                : `Could not fetch that page (HTTP ${res.status}).`,
-          },
-          { status: 422 }
-        );
-      }
-
-      html = await res.text();
-    } catch (err) {
-      const aborted = err instanceof Error && err.name === "AbortError";
-      return NextResponse.json(
+      const res = await fetchWithTimeout(
+        targetUrl,
         {
-          error: aborted
-            ? "That website took too long to respond. Try again or enter the recipe manually."
-            : "Could not connect to that website. Double-check the link and try again.",
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          Accept:
+            "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+          "Accept-Language": "en-US,en;q=0.9",
+          "Cache-Control": "no-cache",
+          "Sec-Fetch-Dest": "document",
+          "Sec-Fetch-Mode": "navigate",
+          "Sec-Fetch-Site": "none",
+          "Sec-Fetch-User": "?1",
+          "Upgrade-Insecure-Requests": "1",
         },
-        { status: 422 }
+        8500
       );
-    } finally {
-      clearTimeout(timeout);
+
+      if (res.ok) {
+        const html = await res.text();
+        recipe = parseRecipeFromHtml(html, targetUrl);
+      } else if (res.status === 401 || res.status === 403 || res.status === 429) {
+        blockedBySite = true;
+      }
+    } catch {
+      // Fall through to Tier 2 reader fallback
     }
 
-    const recipe = parseRecipeFromHtml(html, parsedUrl.toString());
+    // Tier 2: Free reader fallback (handles many Cloudflare-protected recipe sites)
+    if (!recipe) {
+      try {
+        const readerUrl = `https://r.jina.ai/${targetUrl}`;
+        const readerRes = await fetchWithTimeout(
+          readerUrl,
+          {
+            Accept: "text/plain",
+            "X-Return-Format": "markdown",
+          },
+          11000
+        );
+        if (readerRes.ok) {
+          const markdown = await readerRes.text();
+          if (
+            markdown &&
+            !/just a moment|enable javascript and cookies|access denied|attention required/i.test(
+              markdown.slice(0, 600)
+            )
+          ) {
+            recipe = parseRecipeFromText(markdown, targetUrl);
+          }
+        }
+      } catch {
+        // Both tiers failed
+      }
+    }
+
     if (!recipe) {
       return NextResponse.json(
         {
+          blocked: blockedBySite,
           error:
-            "No structured recipe data was found on that page. Most food blogs work, while social posts or plain articles need manual entry.",
+            "That site blocked automatic link fetching. Tap “Paste Recipe” above to copy-paste the recipe card instead—it works on every site.",
         },
         { status: 422 }
       );
