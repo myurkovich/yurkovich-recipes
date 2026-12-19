@@ -32,6 +32,31 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 const LAST_AUTHOR_KEY = "hr_last_author_v1";
 
+function normalizeOptionalUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
+function parseFlexibleQuantity(raw: string): number | null {
+  const s = raw.trim();
+  if (!s) return null;
+  const mixed = s.match(/^(\d+)\s+(\d+)\/(\d+)$/);
+  if (mixed) {
+    const den = Number(mixed[3]);
+    if (den > 0) return Math.round((Number(mixed[1]) + Number(mixed[2]) / den) * 100) / 100;
+  }
+  const frac = s.match(/^(\d+)\/(\d+)$/);
+  if (frac) {
+    const den = Number(frac[2]);
+    if (den > 0) return Math.round((Number(frac[1]) / den) * 100) / 100;
+  }
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+
 interface IngredientDraft {
   name: string;
   quantity: string;
@@ -330,11 +355,10 @@ export function RecipeForm({
     const cleanedIngredients = ingredients
       .filter((i) => i.name.trim())
       .map((i) => {
-        const parsedQty = i.quantity.trim() ? Number(i.quantity) : null;
+        const parsedQty = parseFlexibleQuantity(i.quantity);
         return {
           name: i.name.trim(),
-          quantity:
-            parsedQty !== null && !Number.isNaN(parsedQty) ? parsedQty : null,
+          quantity: parsedQty,
           unit: i.unit.trim(),
           aisle: i.aisle || "Pantry",
           notes: i.notes.trim() || null,
@@ -371,8 +395,8 @@ export function RecipeForm({
         servings: Math.max(1, Number(servings) || 4),
         instructions: cleanedSteps,
         tags: parsedTags,
-        image_url: imageUrl.trim() || null,
-        source_url: sourceUrl.trim() || null,
+        image_url: normalizeOptionalUrl(imageUrl),
+        source_url: normalizeOptionalUrl(sourceUrl),
         created_by: createdBy.trim() || null,
         ingredients: cleanedIngredients,
       });
@@ -383,8 +407,8 @@ export function RecipeForm({
   }
 
   return (
-    <form onSubmit={handleFormSubmit} className="space-y-6 pb-8">
-      {/* Quick Import Card (Link + Smart Paste Recipe) */}
+    <div className="space-y-6 pb-8">
+      {/* Quick Import Card (outside <form> so it never blocks Save) */}
       {!initial && (
         <section className="bg-terracotta-50/70 rounded-3xl border border-terracotta-200/80 p-4 space-y-3 shadow-sm">
           {/* Segmented toggle */}
@@ -513,6 +537,7 @@ export function RecipeForm({
         </section>
       )}
 
+      <form onSubmit={handleFormSubmit} noValidate className="space-y-6">
       {error && (
         <div className="rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3">
           {error}
@@ -663,7 +688,8 @@ export function RecipeForm({
               Photo URL (optional)
             </label>
             <input
-              type="url"
+              type="text"
+              inputMode="url"
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
               placeholder="https://..."
@@ -675,7 +701,8 @@ export function RecipeForm({
               Source Link (optional)
             </label>
             <input
-              type="url"
+              type="text"
+              inputMode="url"
               value={sourceUrl}
               onChange={(e) => setSourceUrl(e.target.value)}
               placeholder="https://..."
@@ -727,8 +754,7 @@ export function RecipeForm({
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <input
-                  type="number"
-                  step="any"
+                  type="text"
                   inputMode="decimal"
                   value={ing.quantity}
                   onChange={(e) =>
@@ -893,6 +919,13 @@ export function RecipeForm({
         </button>
       </section>
 
+      {/* Error shown right above Save button so mobile users always see it */}
+      {error && (
+        <div className="rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3">
+          {error}
+        </div>
+      )}
+
       {/* Actions */}
       <div className="flex gap-3">
         <button
@@ -910,6 +943,7 @@ export function RecipeForm({
           {saving ? "Saving..." : submitLabel}
         </button>
       </div>
-    </form>
+      </form>
+    </div>
   );
 }

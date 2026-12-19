@@ -184,29 +184,42 @@ export async function createRecipe(input: RecipeUpsertInput): Promise<Recipe> {
     return created;
   }
 
-  const { data: recipeRow, error: recipeErr } = await supabase
+  const basePayload = {
+    title: input.title,
+    description: input.description || null,
+    meal_type: input.meal_type,
+    protein: input.protein,
+    prep_minutes: input.prep_minutes,
+    cook_minutes: input.cook_minutes,
+    servings: input.servings,
+    instructions: input.instructions,
+    tags: input.tags,
+    image_url: input.image_url || null,
+    source_url: input.source_url || null,
+    rating_partner_a: input.rating_partner_a ?? null,
+    rating_partner_b: input.rating_partner_b ?? null,
+    is_favorite: Boolean(input.is_favorite),
+  };
+
+  let { data: recipeRow, error: recipeErr } = await supabase
     .from("recipes")
-    .insert({
-      title: input.title,
-      description: input.description || null,
-      meal_type: input.meal_type,
-      protein: input.protein,
-      prep_minutes: input.prep_minutes,
-      cook_minutes: input.cook_minutes,
-      servings: input.servings,
-      instructions: input.instructions,
-      tags: input.tags,
-      image_url: input.image_url || null,
-      source_url: input.source_url || null,
-      created_by: input.created_by || null,
-      rating_partner_a: input.rating_partner_a ?? null,
-      rating_partner_b: input.rating_partner_b ?? null,
-      is_favorite: Boolean(input.is_favorite),
-    })
+    .insert({ ...basePayload, created_by: input.created_by || null })
     .select("*")
     .single();
 
-  if (recipeErr) throw new Error(recipeErr.message);
+  if (recipeErr && /created_by/i.test(recipeErr.message)) {
+    const retry = await supabase
+      .from("recipes")
+      .insert(basePayload)
+      .select("*")
+      .single();
+    recipeRow = retry.data;
+    recipeErr = retry.error;
+  }
+
+  if (recipeErr || !recipeRow) {
+    throw new Error(recipeErr?.message || "Failed to save recipe.");
+  }
 
   if (input.ingredients.length > 0) {
     const rows = input.ingredients.map((ing, idx) => ({
